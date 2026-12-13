@@ -20,8 +20,8 @@ figure nav button, #contact button {
   font:400 17px/1.4 Newsreader,serif;
   overscroll-behavior:contain;
 }
-#contact::backdrop {background:rgb(37 34 28 / 19%)}
-html:has(#contact[open]) {overflow:hidden}
+:is(#contact, #photo)::backdrop {background:rgb(37 34 28 / 19%)}
+html:has(dialog[open]) {overflow:hidden}
 #contact .heading {display:flex;justify-content:space-between;align-items:center}
 #contact h2 {font:italic 22px Georgia,serif;margin:0}
 #contact label {display:block;margin-top:.74em}
@@ -50,3 +50,32 @@ html:has(#contact[open]) {overflow:hidden}
   #contact button, #contact input:not([hidden]) {min-height:44px}
   #contact .close {min-width:44px}
 }
+
+#photo {
+  background:transparent;
+  border:0;
+  padding:2px;
+  max-width:none;
+  width:fit-content;
+}
+#photo img {
+  display:block;
+  max-width:92vw;
+  max-height:calc(100dvh - 80px);
+  height:auto;
+  outline:2px solid #fffdf4;
+}
+#photo button {
+  display:block;
+  margin-left:auto;
+  min-width:44px;
+  min-height:44px;
+  padding:0;
+  background:none;
+  border:0;
+  color:#383834;
+  font:italic 15px Georgia,serif;
+  text-align:right;
+  cursor:pointer;
+}
+#photo button:focus-visible {outline:1px solid #923a2c;outline-offset:-1px}

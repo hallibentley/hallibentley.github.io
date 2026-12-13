@@ -22,8 +22,8 @@
   </figure>
   <article>
     <p>Hi, I’m Halli.</p>
-    <p>I grew up in <a>Minford, Ohio</a>, and now live in Berkeley, California.</p>
-    <p>I started out studying biology on the pre-med track before taking an unexpected detour into real estate investing and software development. Most recently, I built and led the <span class="team-size">30-person</span> post-sales organization at <a href="https://www.wander.com/">Wander</a>. I’m now studying neuroscience, with a particular interest in the intersection of biology and technology.</p>
+    <p>I grew up in <a href="muletown.jpg" aria-haspopup="dialog" aria-controls="photo" data-alt="Muletown Mini Mart and gas pumps in Minford, Ohio">Minford, Ohio</a>, and now live in Berkeley, California.</p>
+    <p>I started out studying biology on the pre-med track before taking an unexpected detour into real estate investing and software development. Most recently, I built and led the <span class="team-size">30-person</span> post-sales organization at <a href="wander.jpg" aria-haspopup="dialog" aria-controls="photo">Wander</a>. I’m now studying neuroscience, with a particular interest in the intersection of biology and technology.</p>
     <p>Beyond neuroscience, I’m interested in understanding the world from first principles. I spend much of my free time exploring subjects ranging from mathematics and physics to philosophy and religion. I'm fascinated by the patterns that emerge across seemingly unrelated fields, and I often find that studying one subject changes how I understand another.</p>
     <p>Much of my remaining time is spent <a>playing guitar</a>, <a>traveling</a>, and <a>romanticizing the late ’60s</a>.</p>
   </article>
@@ -33,6 +33,10 @@
     <a class="bus" href="miscellanea.html" aria-label="Miscellanea" draggable="false"><img src="assets/furthur.png" alt="" draggable="false"></a>
   </span>
   <blockquote>“I have no special talents. I am only passionately curious.”<br>— Albert Einstein</blockquote></footer>
+<dialog id="photo">
+  <img alt="">
+  <button type="button" autofocus>close</button>
+</dialog>
 <dialog id="contact" aria-labelledby="contact-heading">
   <form action="https://formspree.io/f/xaejojvy" method="post" novalidate>
     <div class="heading">
@@ -49,6 +53,21 @@
 </dialog>
 <script src="contact.js?v=1"></script>
 <script>
+  const photo = document.querySelector('#photo');
+  const photoImage = photo.querySelector('img');
+  for (const link of document.querySelectorAll('[aria-controls="photo"]')) {
+    link.addEventListener('click', event => {
+      event.preventDefault();
+      photo.setAttribute('aria-label', link.textContent);
+      photoImage.alt = link.dataset.alt || link.textContent;
+      photoImage.src = link.href;
+      photo.showModal();
+    });
+  }
+  photo.addEventListener('click', event => {
+    if (event.target !== photoImage) photo.close();
+  });
+
   const bus = document.querySelector('.bus');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
   bus.addEventListener('pointerenter', event => {
