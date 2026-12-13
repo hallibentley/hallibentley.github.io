@@ -38,13 +38,13 @@ html:has(dialog[open]) {overflow:hidden}
   font:inherit;
 }
 #contact textarea {resize:vertical;min-height:5em}
-#contact button {padding:.45em 0;font:italic 400 15px Georgia,serif;color:#913f30}
+#contact button {padding:.45em 0;font:italic 400 15px Georgia,serif;color:var(--ink)}
 #contact .close {font-size:15px;color:#534d45}
 #contact [type=submit] {margin-top:.45em;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.23em}
 #contact button:disabled {cursor:default;color:#706862}
-#contact :focus-visible, figure nav button:focus-visible {outline:1px solid #923a2c;outline-offset:3px}
-#contact [aria-invalid=true] {border-color:#923a2c}
-#contact [role=status] {margin:.4em 0 0;font-size:16px;color:#863928}
+#contact :focus-visible, figure nav button:focus-visible {outline:1px solid var(--ink);outline-offset:3px}
+#contact [aria-invalid=true] {border-color:var(--ink)}
+#contact [role=status] {margin:.4em 0 0;font-size:16px;color:var(--ink)}
 #contact [role=status]:empty {margin:0}
 @media (pointer:coarse), (max-width:760px) {
   #contact button, #contact input:not([hidden]) {min-height:44px}
@@ -78,4 +78,4 @@ html:has(dialog[open]) {overflow:hidden}
   text-align:right;
   cursor:pointer;
 }
-#photo button:focus-visible {outline:1px solid #923a2c;outline-offset:-1px}
+#photo button:focus-visible {outline:1px solid var(--ink);outline-offset:-1px}
