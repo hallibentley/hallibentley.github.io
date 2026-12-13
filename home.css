@@ -26,8 +26,8 @@ figure nav :is(a,button)::after {
 figure nav :is(a,button):nth-child(2)::after {mask-position:left;transform:rotate(.52deg)}
 figure nav :is(a,button):nth-child(3)::after {mask-position:right;transform:rotate(-.38deg)}
 
-h1 img {mix-blend-mode:multiply;transform:rotate(-.55deg)}
-h1 .sun {transform-origin:30% center;transform:translateY(-5%) scale(.65)}
+h1 img {mix-blend-mode:normal;transform:rotate(-.55deg)}
+h1 .sun {visibility:hidden;transform-origin:30% center;transform:translateY(-5%) scale(.65)}
 @media(min-width:761px) {
   body {width:80%;max-width:1110px;margin:clamp(20px,4.1vh,60px) auto;line-height:1.49}
   .folio {padding-bottom:.43em}
