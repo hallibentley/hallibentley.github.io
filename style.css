@@ -1,3 +1,4 @@
+:root {--ink:#286F9B}
 @font-face {
   font-family:"Courier Prime";
   src:url(assets/CourierPrime-Regular.ttf) format("truetype");
@@ -18,12 +19,12 @@ body {
 h1 {margin:2.8% 0 2%;gap:1.6%}
 h1 img {width:43%}
 .print {
-  background-image:url("assets/sun-print.png");
+  background-image:url("assets/sun-print.png?v=blue");
   background-repeat:no-repeat;
   mix-blend-mode:multiply;
   filter:grayscale(1) contrast(1.27) brightness(1.06);
 }
-.sun {filter:contrast(1.35) brightness(1.1) saturate(.75);width:9.2%;transform:translateY(-5%)}
+.sun {filter:none;width:9.2%;transform:translateY(-5%)}
 nav {width:fit-content;text-transform:lowercase}
 header nav {
   position:relative;
@@ -35,14 +36,14 @@ header nav {
 }
 header nav a {position:relative;padding:.48em 0}
 header nav a+a::before {content:none}
-header nav a[href]:is(:hover,:focus-visible) {color:#933e30;text-decoration:none}
+header nav a[href]:is(:hover,:focus-visible) {color:var(--ink);text-decoration:none}
 header nav a::after {
   content:"";
   position:absolute;
   inset:calc(50% + .7em) 0 auto;
   pointer-events:none;
   height:2px;
-  background:#a44231;
+  background:var(--ink);
   mask:url(assets/ink-rule.png) center/100% 100%;
   opacity:.93;
   mask-size:360% 100%;
@@ -54,8 +55,8 @@ header nav a:nth-child(4)::after {mask-position:28%;transform:rotate(.32deg)}
 
 a {color:inherit;text-underline-offset:.22em}
 nav a {white-space:nowrap;text-decoration:none;padding:.25em 0}
-a[href]:hover,a[href]:focus-visible {color:#933e30;text-decoration:underline}
-nav a+a:before {content:"/" / "";color:#a34432;margin:0 1.55em;display:inline-block}
+a[href]:hover,a[href]:focus-visible {color:var(--ink);text-decoration:underline}
+nav a+a:before {content:"/" / "";color:var(--ink);margin:0 1.55em;display:inline-block}
 main {position:relative;display:flex;align-items:flex-start;gap:5%;margin:calc(1% + 1rem) 0 4.8%}
 blockquote {margin:0;text-align:right;text-transform:none;line-height:1.55;text-wrap:balance}
 figure {position:relative;isolation:isolate;margin:0;flex:0 0 28%}
@@ -63,7 +64,7 @@ figure {position:relative;isolation:isolate;margin:0;flex:0 0 28%}
 article {position:relative;z-index:1;width:49%;padding-top:5%}
 p {margin:0 0 1em}
 article p:first-child {font-size:1.12em}
-article p a {text-decoration:underline;text-decoration-color:#a3443299;text-decoration-thickness:1px}
+article p a {text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--ink) 60%,transparent);text-decoration-thickness:1px}
 article nav a+a:before {margin:0 1.2em}
 footer {border-top:1px solid #777770;padding-top:1.6%;gap:3%}
 .moons {width:17%;flex:none}
