@@ -60,8 +60,8 @@ html:has(dialog[open]) {overflow:hidden}
 }
 #photo img {
   display:block;
-  max-width:92vw;
-  max-height:calc(100dvh - 80px);
+  max-width:78vw;
+  max-height:calc(85dvh - 68px);
   height:auto;
   outline:2px solid #fffdf4;
 }
