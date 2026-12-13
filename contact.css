@@ -1,0 +1,52 @@
+figure nav button, #contact button {
+  appearance:none;
+  background:none;
+  color:inherit;
+  font:inherit;
+  border:0;
+  border-radius:0;
+  cursor:pointer;
+  margin:0;
+}
+#contact {
+  box-sizing:border-box;
+  width:min(23.4rem,88vw);
+  max-width:none;
+  max-height:92dvh;
+  padding:clamp(18px,4.5vw,32px);
+  color:#383834;
+  background:#f3f3f0 url(assets/paper.jpg) center/1100px auto;
+  border:1px solid #777770;
+  font:400 17px/1.4 Newsreader,serif;
+  overscroll-behavior:contain;
+}
+#contact::backdrop {background:rgb(37 34 28 / 19%)}
+html:has(#contact[open]) {overflow:hidden}
+#contact .heading {display:flex;justify-content:space-between;align-items:center}
+#contact h2 {font:italic 22px Georgia,serif;margin:0}
+#contact label {display:block;margin-top:.74em}
+#contact input:not([hidden]), #contact textarea {
+  box-sizing:border-box;
+  display:block;
+  width:100%;
+  padding:.5em;
+  margin-top:.18em;
+  border:1px solid #827b706e;
+  border-radius:0;
+  background:#fffffa38;
+  color:inherit;
+  font:inherit;
+}
+#contact textarea {resize:vertical;min-height:5em}
+#contact button {padding:.45em 0;font:italic 400 15px Georgia,serif;color:#913f30}
+#contact .close {font-size:15px;color:#534d45}
+#contact [type=submit] {margin-top:.45em;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.23em}
+#contact button:disabled {cursor:default;color:#706862}
+#contact :focus-visible, figure nav button:focus-visible {outline:1px solid #923a2c;outline-offset:3px}
+#contact [aria-invalid=true] {border-color:#923a2c}
+#contact [role=status] {margin:.4em 0 0;font-size:16px;color:#863928}
+#contact [role=status]:empty {margin:0}
+@media (pointer:coarse), (max-width:760px) {
+  #contact button, #contact input:not([hidden]) {min-height:44px}
+  #contact .close {min-width:44px}
+}
