@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Halli Bentley</title>
+<link rel="stylesheet" href="home.css?v=stack1">
+<link rel="stylesheet" href="biography.css">
+<body>
+<header>
+  <div class="folio"><span>Berkeley, Calif.</span><span>Est. 2026</span></div>
+  <h1><img src="assets/halli-bentley.png" alt="halli bentley"><span class="print sun"></span></h1>
+</header>
+<main>
+  <figure>
+    <img class="portrait" src="assets/halli-oxide.png" width="1100" height="1440" alt="Halli Bentley with curly hair, looking directly at the camera">
+    <nav aria-label="Main">
+      <a href="#linkedin">linkedin</a>
+      <a href="#contact">contact</a>
+    </nav>
+  </figure>
+  <article>
+    <p>Hi, I’m Halli.</p>
+    <p>I grew up in <a>Minford, Ohio</a>, and now live in Berkeley, California.</p>
+    <p>I started out studying biology on the pre-med track before taking an unexpected detour into real estate investing and technology. Most recently, I built and led the <span class="team-size">30-person</span> post-sales organization at <a href="https://www.wander.com/">Wander</a>. I’m now studying neuroscience, with a particular interest in the intersection of biology and technology.</p>
+    <p>Beyond neuroscience, I’m interested in understanding the world from first principles. I spend much of my free time exploring subjects ranging from mathematics and physics to philosophy and religion. I'm fascinated by the patterns that emerge across seemingly unrelated fields, and I often find that studying one subject changes how I understand another.</p>
+    <p>Much of my remaining time is spent <a>playing guitar</a>, <a>traveling</a>, and <a>romanticizing the late ’60s</a>.</p>
+  </article>
+</main>
+<footer>
+  <span class="road">
+    <a class="bus" href="miscellanea.html" aria-label="Miscellanea" draggable="false"><img src="assets/furthur.png" alt="" draggable="false"></a>
+  </span>
+  <blockquote>“I have no special talents. I am only passionately curious.”<br>— Albert Einstein</blockquote></footer>
+<aside aria-label="Coming soon">
+  <p id="linkedin" tabindex="-1">LinkedIn profile coming soon. <a href="#">Close</a></p>
+  <p id="contact" tabindex="-1">Contact details coming soon. <a href="#">Close</a></p>
+</aside>
+<script>
+  const bus = document.querySelector('.bus');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  bus.addEventListener('pointerenter', event => {
+    if (event.pointerType === 'mouse' && !reducedMotion.matches) {
+      bus.classList.add('driving');
+    }
+  });
+  bus.addEventListener('animationend', event => {
+    if (event.animationName === 'drive') bus.classList.remove('driving');
+  });
+  reducedMotion.addEventListener('change', () => bus.classList.remove('driving'));
+</script>
+</body>
+</html>

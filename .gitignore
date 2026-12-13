@@ -1,0 +1,25 @@
+# Private portrait sources and local proofs
+portrait*.jp*g
+portrait-proofs/
+.DS_Store
+portrait*.webp
+
+# Local experiments and archives
+backups/
+bus-proofs/
+typography/
+*.zip
+.env
+.env.*
+*.pem
+*.key
+
+# Reference material and unused drafts
+design reference.png
+SOURCES.md
+assets/chelsea.svg
+assets/darwin.png
+assets/halli-1.png
+assets/halli.png
+assets/name.png
+assets/wright.jpg

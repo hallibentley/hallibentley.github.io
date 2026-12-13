@@ -1,0 +1,29 @@
+@font-face {
+  font-family: Newsreader;
+  src: url(assets/newsreader.ttf) format("truetype");
+  font-weight: 400;
+}
+
+article {
+  font-family: Newsreader, serif;
+  font-weight: 400;
+  font-size: 1.0716em;
+  line-height: 1.57;
+  --gap: 1em;
+}
+
+/* Retain the original paragraph spacing after the 6% type reduction. */
+article p { margin-bottom: calc(var(--gap) / .94) }
+
+@media (min-width:761px) and (max-height:820px) {
+  article { --gap: .86em }
+}
+@media (min-width:761px) and (max-height:740px) {
+  article { --gap: .74em }
+}
+@media (max-width:760px) {
+  article { --gap: 1.12em }
+}
+
+article p { text-wrap: pretty }
+.team-size { white-space: nowrap }
