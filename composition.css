@@ -1,6 +1,5 @@
 html:root {
   & body {margin:0 auto}
-  & .folio {padding-bottom:8px}
   & h1 img {translate:0}
   & article {min-width:0;padding:0;
     color:#2b2b28;
@@ -78,4 +77,72 @@ html:root {
   & article p:nth-child(2) {max-width:13em}
 
  }
+}
+
+@font-face {
+  font-family: "Newsreader Quote";
+  font-style: italic;
+  font-weight: 200 800;
+  src: url(assets/newsreader-italic.ttf) format('truetype');
+}
+html:root h1 {margin-top:0}
+@media(max-width:760px) {
+  html:root body {padding-top:clamp(30px,8.9vw,48px)}
+}
+html:root {
+  --press:url(assets/ink-rule.png);
+  & :is(article p a, article .travel, figure nav a, figure nav button) {
+    position:relative;
+    text-decoration:none;
+    --stroke:var(--ink);
+    --offset:.48em;
+    --coverage:.85;
+  }
+  & figure nav :is(a,button) {--offset:.66em}
+  & :is(article p a,article .travel,figure nav a,figure nav button)::after {
+    content:"";
+    pointer-events:none;
+    position:absolute;
+    inset:calc(50% + var(--offset)) 0 auto;
+    height:1.5px;
+    background:var(--stroke);
+    mask:var(--press) center/144% 100% no-repeat;
+    opacity:var(--coverage);
+    transform:none;
+  }
+  & :is(article .travel,figure nav button)::after {mask-position:right}
+  & :is(article p a,article .travel,figure nav a,figure nav button):is(:hover,:focus-visible) {
+    --stroke:#16547c;
+    --coverage:1;
+    color:var(--stroke);
+  }
+  & footer {border-color:transparent}
+  & footer::before {
+    content:"";
+    position:absolute;
+    inset:-1px 0 auto;
+    height:1px;
+    background:#4c4d49;
+    mask:var(--press) center/100% 100% no-repeat, var(--press) center/100% 100% no-repeat;
+    opacity:.83;
+    pointer-events:none;
+  }
+}
+html:root blockquote {
+  font:italic 410 clamp(15px,1.19vw,17px)/1.33 "Newsreader Quote",serif;
+  font-variation-settings:"opsz" 20;
+  & cite {
+    display:block;
+    font:400 .84em/1.25 Newsreader,serif;
+    font-variation-settings:"opsz" 14,"wght" 490;
+    font-variant-caps:all-small-caps;
+    letter-spacing:.085em;
+    margin-top:.34em;
+  }
+}
+@media(max-width:760px) {
+  html:root blockquote cite {font-size:14.5px;line-height:1.1;margin-top:4px}
+}
+@media(forced-colors:active){
+  html:root :is(article p a,article .travel,figure nav a,figure nav button){text-decoration:underline}
 }
