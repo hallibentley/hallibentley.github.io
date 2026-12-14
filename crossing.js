@@ -9,19 +9,32 @@
   const mix = (a,b,t) => a+(b-a)*t;
   const interpolate = (a,b,v0,v1,t) =>
     mix(a,b,smooth(t)) + t*(1-t)*(v0*(1-t)-v1*t);
+  const turnout=document.createElement('div');
+  turnout.className='turnout';
+  turnout.setAttribute('aria-hidden','true');
+  const door=document.createElement('span');
+  door.className='door';
+  door.setAttribute('aria-hidden','true');
+  door.innerHTML='<i></i><i></i>';
+  const board=invitation.querySelector('a');
   let trip;
   function reset() {
     if (!trip) return;
     const {scroll, hubs, keyboard, animations} = trip;
+    trip.cleanup?.();
+    cancelAnimationFrame(trip.flagFrame);
+    bus.querySelector(".pennant")?.remove();
     trip = null;
     if (invitation.matches(':popover-open')) invitation.hidePopover();
     animations.forEach(a=>a.cancel());
     hubs.forEach(h=>h.remove());
+    door.remove();
+    turnout.remove();
     road.append(bus);
     bus.removeAttribute("style");
     root.classList.remove('exposed','rest');
     scene.removeAttribute('style');
-    root.style.removeProperty('--ground-y');
+
     for (const el of [scene.querySelector('header'),scene.querySelector('main'),scene.querySelector('footer')]) el.inert=false;
     scrollTo(0,scroll);
     if(keyboard) bus.focus({preventScroll:true});
@@ -31,6 +44,7 @@
     if (document.querySelector('dialog[open]')) return;
     if (trip || (!fast && reduced.matches)) return;
     const w=root.clientWidth,h=innerHeight,height=Math.max(h,root.scrollHeight),scroll=scrollY;
+    const texture=printTexture(w,height,scroll);
     const bounds=scene.getBoundingClientRect(), pos=bus.getBoundingClientRect();
     const current=trip={viewportWidth:innerWidth,viewportHeight:h,scroll,keyboard,animations:[],hubs:[]};
     for(const [name,value] of Object.entries({
@@ -40,10 +54,10 @@
     root.classList.add('exposed');
     const size=pos.width, x0=pos.left+size/2, y0=pos.bottom-size*.018;
     const midY=height/2-scroll;
-    root.style.setProperty('--ground-y',midY+'px');
+
     const small=w<761, low=h<520;
     const full=Math.min(small ? .56 : .628,h*.79/height,1.47*h/w);
-    const finalWidth=Math.min(432,w*(small?.70:.49),h*.56);
+    const finalWidth=Math.min(1100,w*(small && w<h ? .958 : .67),h*.92);
     // Keep the artwork and rotating hubs at the largest presentation size.
     // The route stays in footer pixels. Only shrink the composited image.
     const paintWidth=Math.max(size,finalWidth);
@@ -57,10 +71,32 @@
       bus.append(hub);
       return hub;
     });
-    const baseline=h*(low?.41:small?.455:.48);
-    const gap=Math.min(46,Math.max(17,h*.052));
-    invitation.style.setProperty('--invite-y',baseline+gap+'px');
-
+    // In portrait, bring the driver’s end closer, keeping the hood in frame.
+    const center=w/2;
+    const baseline=h*(low?.665:small?.604:.658);
+    const pin=center+.268*finalWidth;
+    invitation.style.setProperty('--pin',pin+'px');
+    invitation.style.setProperty('--ground',baseline+.015*finalWidth+'px');
+    invitation.style.setProperty('--coach',finalWidth+'px');
+    // Three depths from the same continuous photograph. The field stops
+    // short of the utility pole so the wires and pole stay together.
+    const plateH=Math.max(h*1.31,w*.93),plateW=plateH*1.5;
+    turnout.style.cssText=`width:${plateW}px;height:${plateH}px;transform-origin:0 60%`;
+    function surface(top,bottom,width){
+      const band=document.createElement('div');
+      band.className='terrain';
+      band.style.cssText=`top:${top*100}%;height:${(bottom-top)*100}%;background-size:${plateW}px ${plateH}px;background-position:0 -${plateH*top}px`;
+      for(let i=0;i<5;i++){
+        const tile=document.createElement('i');
+        tile.style.cssText=`width:${width+.5}px;left:${i*width}px`;
+        band.append(tile);
+      }
+      return band;
+    }
+    const field=surface(.508,.57,plateW*.9);
+    const lane=surface(.566,1,plateW);
+    turnout.replaceChildren(field,lane);
+    root.prepend(turnout);
     // Distances in sheet pixels. The two contact patches straddle the edge
     // for 580 ms, regardless of the scale at which the camera sees them.
     const edge=w-x0, span=.667*size, depth=.015*size;
@@ -86,10 +122,11 @@
     // Compose from travelled distance. The camera can never overtake the
     // vehicle, even while its magnification and vertical framing change.
     const total=distance(stop), end=finalWidth/size;
-    const restX=w/2+.0595*finalWidth, restY=baseline+depth*end;
+    const restX=center+.0595*finalWidth, restY=baseline+depth*end;
     root.append(bus);
     bus.style.cssText=`position:fixed;left:${restX-paintWidth*.5595}px;top:${restY-axleY}px;width:${paintWidth}px;bottom:auto;transform-origin:55.95% ${axleY}px;z-index:5`;
-    const frames=[], ride=[], hubsTurn=[], shade=[];
+    const landscape=[],grass=[],asphalt=[],frames=[], ride=[], hubsTurn=[], shade=[];
+    let roadShift=0,lastX=x0,lastD=0,lastZoom=1,lastScale=1;
     const count=Math.ceil(finish/16);
     const ease=t=>{t=clamp(t);return t**3*(10+t*(-15+6*t))};
     for(let n=0;n<=count;n++){
@@ -97,12 +134,26 @@
       const pull=ease(ms/2340), follow=ease((ms-2040)/5290);
       const close=ease((ms-rearAt)/(stop-rearAt));
       const scale=mix(mix(1,full,pull),end,close);
-      const angle=-1.08*pull*(1-close);
+      const angle=0;
       const a=angle*Math.PI/180;
       const x=x0+d-w/2,y=y0-midY;
-      const screenX=mix(x0,w/2,u*(1.82-.82*u));
+      const screenX=mix(x0,w/2,u*(1.82-.82*u))+(center-w/2)*close;
       const screenY=mix(mix(midY,h*.49,pull)+scale*(x*Math.sin(a)+y*Math.cos(a)),
                         mix(h*.57,baseline,close),follow);
+      // The tire contact line is at row 614 of the 1024px location plate.
+      const zoom=Math.max(1+.13*close-.045*pull,(screenY+depth*scale+3)/(.60*plateH),(h-screenY+3)/(.4*plateH));
+      // Integrate rolling distance at the tires, subtracting the motion
+      // already visible on screen. All planes coast and brake together.
+      const cameraX=(screenX-w/2)/zoom;
+      if(n)roadShift+=cameraX-(lastX-w/2)/lastZoom
+        -(d-lastD)*.5*(scale/zoom+lastScale/lastZoom);
+      lastX=screenX;lastD=d;lastZoom=zoom;lastScale=scale;
+      const far=roadShift*.064;
+      const offset=w/2+zoom*(far-.433*plateW);
+      const wheelY=screenY+depth*scale;
+      landscape.push({transform:`translate(${offset}px,${wheelY-.6*plateH}px) scale(${zoom})`});
+      grass.push({transform:`translateX(${.36*roadShift-far-.9*plateW}px)`});
+      asphalt.push({transform:`translateX(${roadShift-far-plateW}px)`});
       const tx=screenX-w/2-scale*(x*Math.cos(a)-y*Math.sin(a));
       const ty=screenY-midY-scale*(x*Math.sin(a)+y*Math.cos(a));
       frames.push({transform:`translate(${tx}px,${ty}px) scale(${scale}) rotate(${angle}deg)`});
@@ -131,25 +182,54 @@
       current.animations.push(animation);
       return animation;
     }
-    // Only the unprinted margins lift. The cast shadow stays on the table.
-    const curl=amount=>{
-      const upper=[],lower=[];
+    // Keep the live DOM and the axle line flat. Flex only the paper margins,
+    // using the same wind clock as the flag and the airborne sheet.
+    const edgeFrames=[],castFrames=[];
+    const onset=performance.now()/1000;
+    for(let k=0;k<=72;k++){
+      const seconds=k/10,t=onset+seconds;
+      const gain=smooth(seconds/1.7),wind=air(t);
+      const curl=(phase)=>gain*(.35+wind*(.8+.45*Math.sin(t*2.7+phase)));
+      const tl=curl(0),tr=curl(2.3),bl=curl(4.8),br=curl(1.7);
+      const top=[],base=[],right=[],left=[];
+      const extent=Math.min(w*.026,20);
       for(let i=0;i<=32;i++){
-        const x=i/32;
-        const top=amount*(3*(1-x)**9+1.5*x**6);
-        const bottom=amount*(9*x**8+3*(1-x)**6);
-        upper.push(x*100+'% '+top+'px');
-        lower.unshift(x*100+'% calc(100% - '+bottom+'px)');
+        const x=i/32, p=x*100+'%';
+        const rise=extent*(tl*(1-x)**7+tr*.62*x**9);
+        const bottom=extent*(bl*.5*(1-x)**9+br*.84*x**7);
+        top.push(p+' '+rise+'px');
+        base.unshift(p+' calc(100% - '+bottom+'px)');
+        if(i>0&&i<32){
+          right.push('calc(100% - '+extent*.24*tr*Math.sin(3.14*x)*Math.max(0,1-x/.66)**2+'px) '+p);
+          left.unshift(extent*.14*bl*Math.sin(x*Math.PI)+'px '+p);
+        }
       }
-      return {clipPath:'polygon('+upper.concat(lower).join(',')+')'};
-    };
-    move(scene,[0,.48,1,.76,.93,1.38,.79,.88].map(curl),
-      {pseudoElement:'::before',duration:reduced.matches?0:7920});
-    move(root,frames,{pseudoElement:'::before'});
+      edgeFrames.push({clipPath:'polygon('+top.concat(right,base,left).join(',')+')'});
+      castFrames.push({transform:`translate(${br*2}px,${2+bl*3}px) skewY(${.14*(br-bl)}deg)`,
+        opacity:.78-.16*br,filter:`blur(${1+2*bl}px)`});
+    }
+    for(const [keys,pseudoElement] of [[edgeFrames,'::before'],[castFrames,'::after']])
+      move(scene,keys,{pseudoElement,duration:reduced.matches?0:7200});
+    move(turnout,landscape);
+    move(field,grass);
+    move(lane,asphalt);
     const travel=move(bus,ride);
     hubs.forEach(hub=>move(hub,hubsTurn));
     move(bus,shade,{pseudoElement:'::after'});
     const camera=move(scene,frames);
+    if(!reduced.matches){
+      const paint=cloth(bus,()=>performance.now()/1000,()=>{
+        const time=Number(camera.currentTime)||0;
+        return Math.min(1,(distance(time+16)-distance(time))/(16*speed));
+      });
+      let prev=0;
+      const tick=now=>{
+        if(trip!==current)return;
+        if(now-prev>33){paint();prev=now}
+        current.flagFrame=requestAnimationFrame(tick);
+      };
+      tick(performance.now());
+    }
     camera.finished.then(()=>{
       if (trip!==current) return;
       root.classList.add('rest');
@@ -157,14 +237,34 @@
       bus.style.transform="none";
       travel.cancel();
       for(const el of [scene.querySelector('header'),scene.querySelector('main'),scene.querySelector('footer')]) el.inert=true;
+      current.cleanup=windSheet(texture,w,center,restY,finalWidth,invitation,reduced.matches);
+      const arrival=2110;
+      const quoteAt=arrival-285;
+      bus.append(door);
+      invitation.inert=!reduced.matches;
       invitation.showPopover();
       if (!reduced.matches) {
-        move(invitation.querySelector('blockquote'),[{opacity:0},{opacity:1}],{duration:630,easing:'ease-out'});
-        move(invitation.querySelector('.choices'),[{opacity:0},{opacity:1}],{duration:480,delay:560});
+        move(invitation.querySelector('blockquote'),[{opacity:0},{opacity:1}],{duration:750,delay:quoteAt,easing:'ease-out'});
+        const revealChoices=move(invitation.querySelector(".choices"),[{opacity:0},{opacity:1}],{duration:560,delay:quoteAt+610});
+        revealChoices.finished.then(()=>{
+          if (trip!==current) return;
+          invitation.inert=false;
+          if(keyboard)board.focus({preventScroll:true});
+        },()=>{});
       }
-      if(keyboard)invitation.querySelector("a").focus({preventScroll:true});
+      if(reduced.matches && keyboard)board.focus({preventScroll:true});
     },()=>{});
   }
+  // Safari may skip buttons when full keyboard access is disabled.
+  invitation.addEventListener('keydown',e=>{
+    if(e.altKey||e.ctrlKey||e.metaKey)return;
+    const forward=e.key==='Tab' && !e.shiftKey && e.target===board;
+    const backward=e.key==='Tab' && e.shiftKey && e.target===leave;
+    if(forward||backward||['ArrowRight','ArrowLeft'].includes(e.key)){
+      e.preventDefault();
+      (e.target===board?leave:board).focus({preventScroll:true});
+    }
+  });
   leave.onclick=reset;
   bus.onclick=e=>{e.preventDefault();depart(true,!e.detail)};
   bus.onpointermove=e=>{if(e.pointerType==='mouse')depart(false)};
