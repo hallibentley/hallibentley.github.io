@@ -8,49 +8,67 @@ figure nav button, #contact button {
   cursor:pointer;
   margin:0;
 }
-#contact {
-  box-sizing:border-box;
-  width:min(23.4rem,88vw);
-  max-width:none;
-  max-height:92dvh;
-  padding:clamp(18px,4.5vw,32px);
-  color:#383834;
-  background:#f3f3f0 url(assets/paper.jpg) center/1100px auto;
-  border:1px solid #777770;
-  font:400 17px/1.4 Newsreader,serif;
-  overscroll-behavior:contain;
-}
-:is(#contact, #photo)::backdrop {background:rgb(37 34 28 / 19%)}
 html:has(dialog[open]) {overflow:hidden}
-#contact .heading {display:flex;justify-content:space-between;align-items:center}
-#contact h2 {font:italic 22px Georgia,serif;margin:0}
-#contact label {display:block;margin-top:.74em}
-#contact input:not([hidden]), #contact textarea {
+figure nav button:focus-visible {outline:1px solid var(--ink);outline-offset:3px}
+#contact {
+  border:0;
+  background:none;
+  padding:0;
+  margin:auto;
+  bottom:32px;
+  width:min(25rem,88vw);
+  max-width:none;
+}
+#contact form {
   box-sizing:border-box;
-  display:block;
-  width:100%;
-  padding:.5em;
-  margin-top:.18em;
-  border:1px solid #827b706e;
-  border-radius:0;
-  background:#fffffa38;
-  color:inherit;
-  font:inherit;
+  padding:clamp(23px,5.8vw,36px) clamp(23px,6.8vw,38px) clamp(13px,4vw,23px);
+  max-height:calc(100dvh - 98px);
+  overflow:auto;
+  overscroll-behavior:contain;
+  color:#2b2b28;
+  font:400 17px/1.47 Newsreader,serif;
+  font-optical-sizing:none;
+  font-variation-settings:"opsz" 22,"wght" 437;
 }
-#contact textarea {resize:vertical;min-height:5em}
-#contact button {padding:.45em 0;font:italic 400 15px Georgia,serif;color:var(--ink)}
-#contact .close {font-size:15px;color:#534d45}
-#contact [type=submit] {margin-top:.45em;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.23em}
-#contact button:disabled {cursor:default;color:#706862}
-#contact :focus-visible, figure nav button:focus-visible {outline:1px solid var(--ink);outline-offset:3px}
+#contact h2 {
+  margin:0 0 17px;
+  font:italic 430 26px/1.1 "Newsreader Quote",serif;
+  font-variation-settings:"opsz" 24;
+}
+#contact label {
+  display:grid;grid-template-columns:2.55em 1fr;align-items:baseline;gap:12px;
+  font-size:16px;
+  margin-bottom:10px;
+}
+#contact label:has(textarea) {display:block;margin-top:20px}
+#contact input:not([hidden]), #contact textarea {
+  display:block;box-sizing:border-box;flex:1;min-width:0;width:100%;
+  background:transparent;
+  padding:9px 2px 6px;
+  border:none;border-bottom:1px solid #39393965;border-radius:0;
+  color:inherit;font:inherit;font-size:17px;font-variation-settings:inherit;
+  min-height:44px;
+}
+#contact textarea {resize:vertical;min-height:6em;margin-top:3px}
+#contact :is(input,textarea):focus,
 #contact [aria-invalid=true] {border-color:var(--ink)}
-#contact [role=status] {margin:.4em 0 0;font-size:16px;color:var(--ink)}
-#contact [role=status]:empty {margin:0}
-@media (pointer:coarse), (max-width:760px) {
-  #contact button, #contact input:not([hidden]) {min-height:44px}
-  #contact .close {min-width:44px}
+#contact form :focus-visible {outline:2px solid var(--ink);outline-offset:3px}
+#contact [type=submit] {
+  display:block;
+  margin:14px 0 0 auto;
+  padding:0;
+  min-height:44px;
+  color:var(--ink);
+  font:italic 410 17px/1.2 "Newsreader Quote",serif;
+  font-variation-settings:"opsz" 20;
 }
-
+#contact [type=submit]:disabled {cursor:default;opacity:.68}
+#contact [role=status] {margin:.45em 0 0;color:#18557c;font-size:16px}
+#contact [role=status]:empty {margin:0}
+@media(max-height:500px) {
+  #contact form {padding-block:18px}
+  #contact h2 {margin-bottom:4px}
+}
 #photo {
   overflow:visible;
   background:transparent;
@@ -66,7 +84,7 @@ html:has(dialog[open]) {overflow:hidden}
   height:auto;
   outline:2px solid #fffdf4;
 }
-:is(#photo, #atlas) .dismiss {
+:is(#photo, #atlas, #contact) .dismiss {
   position:absolute;
   top:calc(var(--drop, 100% - 51px) + var(--rod, 0px) + 5px);
   right:3px;
@@ -84,10 +102,10 @@ html:has(dialog[open]) {overflow:hidden}
 }
 .dismiss::before {
   content:"";position:absolute;inset:9px -2px;z-index:-1;
-  background:#f3f3f0 url(assets/paper.jpg) center / 1100px;
+
   transform:rotate(-1deg);
 }
-:is(#photo, #atlas) .dismiss:is(:hover,:focus-visible) {color:var(--ink)}
+:is(#photo, #atlas, #contact) .dismiss:is(:hover,:focus-visible) {color:var(--ink)}
 .dismiss:focus-visible {outline:2px solid var(--ink);outline-offset:3px}
 
 /* WebKit can show the autofocus ring even after a tap. */

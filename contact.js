@@ -6,10 +6,7 @@
   const fields = ['name','email','message'].map(name => form.elements.namedItem(name));
   let sending = false;
 
-  document.querySelector('[aria-controls="contact"]').addEventListener('click', () => {
-    dialog.showModal();
-  });
-  dialog.querySelector('.close').addEventListener('click', () => dialog.close());
+  viewer.bind(dialog, document.querySelector('[aria-controls="contact"]'), viewer.printMotion(form));
   send.disabled = false;
 
   function validate(field) {

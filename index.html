@@ -4,12 +4,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Halli Bentley</title>
 <link rel="icon" href="assets/favicon.svg?v=h" type="image/svg+xml">
-<link rel="stylesheet" href="home.css?v=archival-white">
+<link rel="stylesheet" href="home.css?v=stationery">
 <link rel="stylesheet" href="biography.css">
-<link rel="stylesheet" href="contact.css?v=atlas38">
+<link rel="stylesheet" href="contact.css?v=stationery">
 <link rel="stylesheet" href="travel.css?v=atlas38b">
-<link rel="stylesheet" href="composition.css?v=open-italic">
-<link rel="stylesheet" href="artifacts.css">
+<link rel="stylesheet" href="composition.css?v=stationery">
+<link rel="stylesheet" href="artifacts.css?v=stationery">
 <body>
 <header>
   <h1><img src="assets/halli-letterpress.png" width="3150" height="798" alt="halli bentley"><span class="print sun"></span></h1>
@@ -52,15 +52,13 @@
   <div class="print-mount"><div class="aperture"><img alt=""></div></div>
   <button type="button" class="dismiss" autofocus>close</button>
 </dialog>
-<script src="artifacts.js"></script>
+<script src="artifacts.js?v=stationery"></script>
 <script src="travel.js?v=paper"></script>
 <dialog id="contact" aria-labelledby="contact-heading">
+  <button type="button" class="dismiss" autofocus>close</button>
   <form action="https://formspree.io/f/xaejojvy" method="post" novalidate>
-    <div class="heading">
-      <h2 id="contact-heading">contact</h2>
-      <button type="button" class="close">close</button>
-    </div>
-    <label>name<input name="name" required maxlength="100" autocomplete="name" autofocus></label>
+    <h2 id="contact-heading">contact</h2>
+    <label>name<input name="name" required maxlength="100" autocomplete="name"></label>
     <label>email<input name="email" type="email" required maxlength="254" autocomplete="email"></label>
     <label>message<textarea name="message" required maxlength="5000" rows="4"></textarea></label>
     <input type="text" name="_gotcha" hidden autocomplete="off" tabindex="-1">
@@ -68,7 +66,7 @@
     <p role="status" aria-atomic="true"></p>
   </form>
 </dialog>
-<script src="contact.js?v=1"></script>
+<script src="contact.js?v=stationery"></script>
 <script>
   // Keep the single E1 sheet at proof scale, expanding only to cover longer pages.
   function fitPaper() {

@@ -51,10 +51,29 @@ const viewer = (() => {
       ]
   };
   let animation;
-  function play(frames, duration, easing) {
+  function play(mount, frames, duration, easing) {
     animation?.cancel();
     animation = mount.animate(frames, {duration,easing,fill:'both'});
     return animation;
+  }
+  function printMotion(mount, item = () => "wander") {
+    return {
+      enter() {
+        if (reduced.matches) return;
+        play(mount, sequences[item()], 610, 'cubic-bezier(.23,.72,.22,1)');
+      },
+      exit(done) {
+        if (mount === photo.firstElementChild) resetDrag();
+        const state = getComputedStyle(mount);
+        const start = {opacity:state.opacity,transform:state.transform,clipPath:state.clipPath};
+        animation?.cancel();
+        if (reduced.matches) return done();
+        const found = item() === 'minford';
+        const end = {opacity:0,transform:found ? 'translateY(6%) rotate(-3deg)' : 'translateY(13px)'};
+        const out = play(mount, [start,end],280,'cubic-bezier(.5,0,.8,.4)');
+        out.onfinish = () => {out.cancel();done()};
+      }
+    };
   }
   bind(photo, document.querySelectorAll('[aria-controls="photo"]'), {
     prepare(el) {
@@ -66,21 +85,7 @@ const viewer = (() => {
       image.height = found ? 585 : 1536;
       image.src = el.href;
     },
-    enter() {
-      if (reduced.matches) return;
-      play(sequences[photo.dataset.item], 610, 'cubic-bezier(.23,.72,.22,1)');
-    },
-    exit(done) {
-      resetDrag();
-      const state = getComputedStyle(mount);
-      const start = {opacity:state.opacity,transform:state.transform,clipPath:state.clipPath};
-      animation?.cancel();
-      if (reduced.matches) return done();
-      const found = photo.dataset.item === 'minford';
-      const end = {opacity:0,transform:found ? 'translateY(6%) rotate(-3deg)' : 'translateY(13px)'};
-      const out = play([start,end],280,'cubic-bezier(.5,0,.8,.4)');
-      out.onfinish = () => {out.cancel();done()};
-    }
+    ...printMotion(mount, () => photo.dataset.item)
   });
   // Move the whole print independently of its original reveal transform.
   let hand, settle;
@@ -123,5 +128,5 @@ const viewer = (() => {
   window.addEventListener('resize',resetDrag);
   reduced.onchange = () => {if (reduced.matches){animation?.finish();resetDrag()}};
 
-  return {bind, unroll:900};
+  return {bind, printMotion, unroll:900};
 })();

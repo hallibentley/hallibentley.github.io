@@ -91,7 +91,7 @@ html:root h1 {margin-top:0}
 }
 html:root {
   --press:url(assets/ink-rule.png);
-  & :is(article p a, article .travel, figure nav a, figure nav button) {
+  & :is(article p a, article .travel, figure nav a, figure nav button, :where(#contact) [type=submit]) {
     position:relative;
     text-decoration:none;
     --stroke:var(--ink);
@@ -99,7 +99,7 @@ html:root {
     --coverage:.85;
   }
   & figure nav :is(a,button) {--offset:.66em}
-  & :is(article p a,article .travel,figure nav a,figure nav button)::after {
+  & :is(article p a,article .travel,figure nav a,figure nav button,:where(#contact) [type=submit])::after {
     content:"";
     pointer-events:none;
     position:absolute;
@@ -111,7 +111,7 @@ html:root {
     transform:none;
   }
   & :is(article .travel,figure nav button)::after {mask-position:right}
-  & :is(article p a,article .travel,figure nav a,figure nav button):is(:hover,:focus-visible) {
+  & :is(article p a,article .travel,figure nav a,figure nav button,:where(#contact) [type=submit]):is(:hover,:focus-visible) {
     --stroke:#16547c;
     --coverage:1;
     color:var(--stroke);
@@ -144,5 +144,5 @@ html:root blockquote {
   html:root blockquote cite {font-size:14.5px;line-height:1.1;margin-top:4px}
 }
 @media(forced-colors:active){
-  html:root :is(article p a,article .travel,figure nav a,figure nav button){text-decoration:underline}
+  html:root :is(article p a,article .travel,figure nav a,figure nav button,:where(#contact) [type=submit]){text-decoration:underline}
 }
