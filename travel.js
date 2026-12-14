@@ -194,7 +194,7 @@
   }
   new ResizeObserver(() => {placePins(); draw(fraction)}).observe(sheet);
 
-  function roll(to, dismiss = false) {
+  function roll(to, dismiss = false, finished) {
     cancelAnimationFrame(frame);
     drag = null;
     closing = dismiss;
@@ -203,7 +203,7 @@
     cord.setAttribute('aria-expanded', String(Boolean(to)));
     cord.setAttribute('aria-label', to ? 'Roll up map' : 'Unroll map');
     const start = fraction;
-    const duration = (to ? 850 : 490) * Math.abs(to - start);
+    const duration = (to ? viewer.unroll : 470) * Math.abs(to - start);
     let began;
     function tick(now) {
       began ??= now;
@@ -212,27 +212,22 @@
       if (t < 1) frame = requestAnimationFrame(tick);
       else {
         draw(to);
-        if (dismiss) dialog.close();
+        finished?.();
       }
     }
     if (motion.matches) tick(0);
     else frame = requestAnimationFrame(tick);
   }
-  document.querySelector('.travel').onclick = () => {
-    dialog.showModal();
-    draw(0);
-    roll(1);
-  };
-  function dismiss() {
-    if (!closing) roll(0, true);
-  }
-  dialog.oncancel = event => {event.preventDefault(); dismiss()};
-  dialog.querySelector('.dismiss').onclick = dismiss;
-  dialog.onclick = event => {
-    if (event.target === dialog || event.target === sheet.parentElement) dismiss();
-  };
+  viewer.bind(dialog, document.querySelector('.travel'), {
+    enter() {
+      placePins();
+      draw(0);
+      roll(1);
+    },
+    exit(done) { roll(0, true, done); }
+  });
   motion.onchange = () => {
-    if (dialog.open && motion.matches) roll(target, closing);
+    if (dialog.open && motion.matches && !closing) roll(target);
   };
   cord.onpointerdown = event => {
     if (closing || !event.isPrimary || event.button !== 0) return;
@@ -245,7 +240,7 @@
     if (!drag.moved && Math.abs(dy) < 4) return;
     drag.moved = true;
     cancelAnimationFrame(frame);
-    draw(drag.start + dy / sheet.getBoundingClientRect().height);
+    draw(drag.start + dy / sheet.offsetHeight);
   };
   cord.onpointerup = event => {
     if (drag?.id !== event.pointerId) return;

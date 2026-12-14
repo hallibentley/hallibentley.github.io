@@ -1,0 +1,133 @@
+/* Only open artifact dialogs affect the document. */
+html:has(:is(#photo,#atlas)[open]) {overflow:hidden;overscroll-behavior:none}
+:is(#photo,#atlas) {
+  --stock:#fafaf7 url(assets/archival-white.webp) 37% 72% / 810px;
+  --veil:rgb(248 249 247 / .69);
+  --caption:#292d30;
+  --accent:#18557c;
+  --pad:clamp(9px,1.3vw,18px);
+  --limit:660px;
+  --foot:var(--pad);
+  --tilt:0deg;
+  --air:112px;
+  --exit:280ms;
+  overflow:visible;
+  max-height:none;
+  outline:none;
+  color:var(--caption);
+}
+:is(#photo,#atlas)::backdrop {
+  background:var(--veil);
+  -webkit-backdrop-filter:blur(1.15px);
+  backdrop-filter:blur(1.15px);
+  animation:veil-in 330ms ease-out both;
+}
+:is(#photo,#atlas).leaving::backdrop {animation:veil-out var(--exit) ease-in both}
+@keyframes veil-in {from{opacity:0}}
+@keyframes veil-out {to{opacity:0}}
+#photo {padding:0;margin:auto;bottom:24px}
+#photo .print-mount {
+  position:relative;
+  padding:var(--pad) var(--pad) var(--foot);
+  background:var(--stock);
+  transform:rotate(var(--tilt));
+  touch-action:pinch-zoom;
+  user-select:none;
+  -webkit-touch-callout:none;
+  cursor:grab;
+  box-shadow:inset 0 1px #fff,inset 0 -1px #dddcd7,
+    0 1px 0 #a5a39b,1px 2px 3px #17110d2b,3px 7px 10px -4px #271e153d,
+    8px 23px 34px -11px #241b123d;
+}
+#photo img {
+  display:block;
+  width:auto;
+  height:auto;
+  max-width:min(var(--limit),calc(100vw - 36px - 2 * var(--pad)));
+  max-height:min(76dvh,calc(100dvh - var(--air) - var(--pad) - var(--foot)));
+  outline:0;
+}
+#photo[data-item=minford] {
+  --tilt:-2.15deg;
+  --foot:calc(2.4 * var(--pad));
+}
+#photo .print-mount::after {
+  content:"";pointer-events:none;position:absolute;
+  inset:var(--pad) var(--pad) var(--foot);
+  box-shadow:inset 0 0 0 1px #2a251e33,inset 0 1px 3px #34332a22;
+}
+#atlas {--exit:470ms;padding-bottom:52px}
+#atlas .bottom {z-index:1}
+#atlas .cord {transform-origin:50% 0}
+@media(max-height:440px) {
+  #photo {--air:84px}
+  #atlas {width:min(89vw,calc(200dvh - 218px))}
+}
+@media(prefers-reduced-motion:reduce){
+  :is(#atlas,#photo)::backdrop,:is(#atlas,#photo) .dismiss {animation:none!important}
+}
+@media(prefers-reduced-motion:no-preference) {
+ #atlas[open] .cord {animation:sway 1.25s ease-out}
+ @keyframes sway {0%{rotate:0deg}25%{rotate:9deg}49%{rotate:-6deg}75%{rotate:3deg}100%{rotate:0deg}}
+}
+html:root #photo .print-mount:active {cursor:grabbing}
+html:root #atlas .wall {filter:drop-shadow(2px 8px 7px #201a153d)}
+html:root #photo[data-item=wander] {--pad:clamp(9px,1.3vw,18px);--height:min(78dvh,calc(100dvh - var(--air) - 2 * var(--pad)))}
+/* Keep the lower edge in view; trim only sky and outer margins. */
+html:root #photo[data-item=wander] img {
+  width:min(calc(100vw - 36px - 2 * var(--pad)),calc(var(--height) * .756));
+  max-height:none;
+  aspect-ratio:.756;
+  object-fit:cover;
+  object-position:50% 100%;
+}
+@media(max-width:540px) and (orientation:portrait) {
+  html:root #photo[data-item=wander] .aperture {
+    overflow:hidden;
+    aspect-ratio:.66;
+    width:min(calc(100vw - 36px - 2 * var(--pad)),calc(var(--height) * .66));
+  }
+  html:root #photo[data-item=wander] img {
+    width:100%;max-width:none;height:100%;aspect-ratio:auto;
+    transform-origin:50% 100%;transform:scale(1.16);
+  }
+}
+html:root :is(#photo,#atlas) .dismiss {
+  display:flex;
+  justify-content:flex-end;
+  align-items:center;
+  min-width:54px;
+  min-height:44px;
+  animation:veil-in .25s .18s both;
+  font:italic 395 16.5px/1 "Newsreader Quote",Georgia,serif;
+  font-variation-settings:"opsz" 20;
+  right:1px;
+  top:calc(var(--drop, 100%) + var(--rod, 0px) + 4px);
+  color:var(--caption);
+  background:transparent;
+  border:0;
+  border-radius:0;
+  box-shadow:none;
+  text-decoration:none;
+}
+html:root :is(#photo,#atlas) .dismiss::after {display:none}
+html:root :is(#photo,#atlas) .dismiss:is(:hover,:focus-visible) {
+  color:var(--accent);
+  text-decoration:underline;
+  text-underline-offset:.21em;
+  text-decoration-thickness:1px;
+}
+html:root :is(#photo,#atlas) .dismiss:focus-visible {
+  outline:2px solid currentColor;
+  outline-offset:1px;
+}
+@media(prefers-reduced-motion:reduce) {
+  html:root #photo .print-mount {cursor:auto;touch-action:auto}
+}
+
+html:root :is(#atlas,#photo) .dismiss::before {
+  display:block;inset:0 -10px 0 -6px;transform:none;
+  background:radial-gradient(ellipse closest-side at 60% 50%,#f7f8f7 36%,#f7f8f7cc 60%,transparent);
+  pointer-events:none;
+}
+:is(#atlas,#photo).leaving .dismiss {animation:veil-out .12s both}

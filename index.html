@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="contact.css?v=atlas38">
 <link rel="stylesheet" href="travel.css?v=atlas38b">
 <link rel="stylesheet" href="composition.css?v=open-italic">
+<link rel="stylesheet" href="artifacts.css">
 <body>
 <header>
   <h1><img src="assets/halli-letterpress.png" width="3150" height="798" alt="halli bentley"><span class="print sun"></span></h1>
@@ -46,11 +47,13 @@
   </div>
   <button class="dismiss" autofocus>close</button>
 </dialog>
-<script src="travel.js?v=pin-clearance"></script>
+
 <dialog id="photo">
-  <img alt="">
+  <div class="print-mount"><div class="aperture"><img alt=""></div></div>
   <button type="button" class="dismiss" autofocus>close</button>
 </dialog>
+<script src="artifacts.js"></script>
+<script src="travel.js?v=paper"></script>
 <dialog id="contact" aria-labelledby="contact-heading">
   <form action="https://formspree.io/f/xaejojvy" method="post" novalidate>
     <div class="heading">
@@ -76,23 +79,6 @@
   fitPaper();
   window.addEventListener('resize', fitPaper);
   new ResizeObserver(fitPaper).observe(document.body);
-
-  const photo = document.querySelector('#photo');
-  const photoImage = photo.querySelector('img');
-  for (const link of document.querySelectorAll('[aria-controls="photo"]')) {
-    link.addEventListener('click', event => {
-      event.preventDefault();
-      photo.setAttribute('aria-label', link.textContent);
-      photoImage.alt = link.dataset.alt || link.textContent;
-      photoImage.src = link.href;
-      photo.classList.toggle('pointer-open', event.detail > 0);
-      photo.showModal();
-    });
-  }
-  photo.addEventListener('keydown', () => photo.classList.remove('pointer-open'));
-  photo.addEventListener('click', event => {
-    if (event.target !== photoImage) photo.close();
-  });
 
   const bus = document.querySelector('.bus');
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
