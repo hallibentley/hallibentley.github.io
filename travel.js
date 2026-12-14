@@ -82,7 +82,80 @@
     return {pin, ...project(lon, lat)};
   });
 
-  // Separate crowded pinheads while leaving the tip of each needle on its destination.
+  // Measure clearance along the entire needle, including its geographic tip.
+  function clearance(x, y, p) {
+    const dx = p.x - p.tx, dy = p.y - p.ty;
+    const t = Math.max(0, Math.min(1,
+      ((x - p.tx) * dx + (y - p.ty) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(x - p.tx - t * dx, y - p.ty - t * dy);
+  }
+  function crosses(a, b) {
+    const side = (p, x, y) => (p.x - p.tx) * (y - p.ty) - (p.y - p.ty) * (x - p.tx);
+    const straddles = (p, q) => side(p, q.x, q.y) * side(p, q.tx, q.ty) < 0;
+    return straddles(a, b) && straddles(b, a);
+  }
+
+  // Fan the Antilles out over open water. Angles are clockwise from north.
+  const bearings = {
+    'Cayman Islands': -56, Jamaica: -146, Bahamas: 42, Haiti: -6,
+    'Dominican Republic': 166, 'U.S. Virgin Islands': 147,
+    'British Virgin Islands': 8, 'St. Martin': 55,
+    'Antigua and Barbuda': 96, 'Saint Lucia': 135
+  };
+  function arrange(width, height, radius, gap) {
+    const placed = [];
+    const margin = Math.min(1.5, width / 340);
+    if (width < 430) gap = Math.min(gap, Math.max(2 * radius + 2, width / 40));
+    for (const p of pins) {
+      p.tx = p.u * width;
+      p.ty = p.v * height;
+    }
+    // Keep the two nearest small state dots clear of the Caribbean pins.
+    const coast = [[421.87, 241.04], [427.13, 216.45]];
+    // Give the most constrained destinations first choice of direction.
+    const density = p => pins.reduce((sum,q) => sum + 1 / (1 + ((p.tx-q.tx)**2 + (p.ty-q.ty)**2) / gap**2), 0);
+    for (const p of pins) p.density = density(p);
+    const order = [...pins].sort((a,b) => b.density - a.density);
+    for (let attempt = 0; attempt < 8; attempt++) {
+      placed.length = 0;
+      const blocked = [];
+      for (const p of order) {
+        const near = pins.filter(q => Math.hypot(q.tx-p.tx, q.ty-p.ty) < gap * 5);
+        const bearing = bearings[p.pin.getAttribute('aria-label')] || 0;
+        let best = Infinity;
+        for (let ring = 0; ring < 15; ring++) {
+          if (ring >= best) break;
+          const length = gap * (.67 + ring * .25);
+          for (let i = 0; i < 36; i++) {
+            const score = ring + i * .18;
+            if (score >= best) break;
+            const angle = (bearing + (i % 2 ? -1 : 1) * Math.ceil(i / 2) * 10) * Math.PI / 180;
+            const x = p.tx + length * Math.sin(angle), y = p.ty - length * Math.cos(angle);
+            const candidate = {x, y, tx:p.tx, ty:p.ty};
+            if (near.some(q => q !== p && (Math.hypot(x-q.tx, y-q.ty) < radius + margin ||
+                clearance(q.tx, q.ty, candidate) < Math.min(margin, .65 * Math.hypot(q.tx-p.tx, q.ty-p.ty))))) continue;
+            if (placed.some(q => Math.hypot(x-q.x, y-q.y) < gap ||
+                clearance(x, y, q) < radius + margin || clearance(q.x, q.y, candidate) < radius + margin ||
+                crosses(q, candidate))) continue;
+            if (coast.some(([cx,cy]) => Math.hypot(x-cx*width/1440, y-cy*height/720) < radius + width/360)) continue;
+            best = score;
+            p.x = x;
+            p.y = y;
+          }
+        }
+        if (!Number.isFinite(best)) {
+          blocked.push(p);
+          p.x = p.tx;
+          p.y = p.ty - gap;
+        }
+        placed.push(p);
+      }
+      if (!blocked.length) return;
+      // Retry enclosed pins before their neighbours on small screens.
+      for (const p of blocked) order.unshift(...order.splice(order.indexOf(p), 1));
+    }
+    if (gap > 2 * radius + 2) arrange(width, height, radius, 2 * radius + 2);
+  }
   function placePins() {
     const {width, height} = sheet.getBoundingClientRect();
     if (!width) return;
@@ -92,26 +165,7 @@
     if (desktop) sheet.style.setProperty('--pin-size', diameter + 'px');
     else sheet.style.removeProperty('--pin-size');
     const gap = Math.max(width < 600 ? 11 : 15, diameter + 6);
-    for (const p of pins) {
-      p.x = p.u * width;
-      p.y = p.v * height - gap * .67;
-    }
-    for (let pass = 0; pass < 36; pass++) {
-      for (let i = 0; i < pins.length; i++) {
-        const a = pins[i];
-        for (let j = i + 1; j < pins.length; j++) {
-          const b = pins[j];
-          const dx = a.x - b.x, dy = a.y - b.y;
-          const distance = Math.hypot(dx, dy);
-          if (distance >= gap || !distance) continue;
-          const shift = (gap - distance) / (2 * distance);
-          a.x += dx * shift;
-          a.y += dy * shift;
-          b.x -= dx * shift;
-          b.y -= dy * shift;
-        }
-      }
-    }
+    arrange(width, height, (diameter || (innerWidth <= 680 ? 5 : 6)) / 2, gap);
     for (const {x,y,u,v,pin} of pins) {
       const dx = u * width - x, dy = v * height - y;
       pin.style.left = x + 'px';
