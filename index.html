@@ -4,10 +4,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Halli Bentley</title>
 <link rel="icon" href="assets/favicon.svg?v=h" type="image/svg+xml">
-<link rel="stylesheet" href="home.css?v=charcoal">
+<link rel="stylesheet" href="home.css?v=atlas38">
 <link rel="stylesheet" href="biography.css">
-<link rel="stylesheet" href="contact.css?v=blue">
-<link rel="stylesheet" href="travel.css">
+<link rel="stylesheet" href="contact.css?v=atlas38">
+<link rel="stylesheet" href="travel.css?v=atlas38">
 <body>
 <header>
   <div class="folio"><span>Berkeley, Calif.</span><span>Est. 2026</span></div>
@@ -37,7 +37,7 @@
 <dialog id="atlas" aria-label="Travel map">
   <div class="wall">
     <div class="sheet" id="world">
-      <img src="assets/classroom.svg" alt="Political map of the world" width="1440" height="720" draggable="false">
+      <img src="assets/classroom.svg?v=atlas38" alt="Political map of the world" width="1440" height="720" draggable="false">
     </div>
     <div class="roller top"></div>
     <div class="roller bottom">
@@ -46,10 +46,10 @@
   </div>
   <button class="dismiss" autofocus>close</button>
 </dialog>
-<script src="travel.js"></script>
+<script src="travel.js?v=atlas38"></script>
 <dialog id="photo">
   <img alt="">
-  <button type="button" autofocus>close</button>
+  <button type="button" class="dismiss" autofocus>close</button>
 </dialog>
 <dialog id="contact" aria-labelledby="contact-heading">
   <form action="https://formspree.io/f/xaejojvy" method="post" novalidate>
@@ -75,9 +75,11 @@
       photo.setAttribute('aria-label', link.textContent);
       photoImage.alt = link.dataset.alt || link.textContent;
       photoImage.src = link.href;
+      photo.classList.toggle('pointer-open', event.detail > 0);
       photo.showModal();
     });
   }
+  photo.addEventListener('keydown', () => photo.classList.remove('pointer-open'));
   photo.addEventListener('click', event => {
     if (event.target !== photoImage) photo.close();
   });
@@ -97,8 +99,10 @@
   bus.addEventListener('pointerdown', event => {
     pointerType = event.pointerType;
   });
+  bus.addEventListener('pointercancel', () => { pointerType = undefined });
   bus.addEventListener('click', event => {
-    const input = event.pointerType || pointerType;
+    // WebKit can report a touch-generated click as a mouse click.
+    const input = pointerType || event.pointerType;
     pointerType = undefined;
     if (departure) {
       event.preventDefault();
@@ -109,11 +113,12 @@
         (input !== 'touch' && input !== 'pen') || !bus.animate) return;
 
     event.preventDefault();
-    const start = getComputedStyle(bus).translate;
+    const bounds = bus.getBoundingClientRect();
+    const distance = bus.parentElement.getBoundingClientRect().right - bounds.left + 1;
     bus.classList.remove('driving');
     departure = bus.animate([
-      { translate: start },
-      { translate: 'calc(75cqw + 51%)' }
+      { transform: 'translateX(-50%)' },
+      { transform: `translateX(calc(-50% + ${distance}px))` }
     ], { duration: 1250, easing: 'cubic-bezier(.28,.12,.68,.72)', fill: 'forwards' });
     departure.onfinish = () => location.assign(bus.href);
   });

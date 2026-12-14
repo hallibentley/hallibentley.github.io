@@ -3,7 +3,7 @@
   const sheet = dialog.querySelector('.sheet');
   const cord = dialog.querySelector('.cord');
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
-  // Country label anchors (longitude, latitude), not city-level itineraries.
+  // Destination label anchors (longitude, latitude), not city-level itineraries.
   const destinations = [
     ['Ghana', -1.04, 7.72],
     ['Seychelles', 55.48, -4.68],
@@ -31,11 +31,17 @@
     ['Haiti', -72.55, 19.25],
     ['Jamaica', -77.32, 18.14],
     ['Mexico', -102.29, 23.92],
+    ['Cayman Islands', -81.285, 19.321],
+    ['U.S. Virgin Islands', -64.928, 18.354],
+    ['British Virgin Islands', -64.621, 18.423],
+    ['St. Martin', -63.06, 18.07],
     ['Saint Lucia', -60.98, 13.89],
     ['United States', -97.48, 39.54],
+    ['Hawaii', -157.97, 21.465],
     ['Costa Rica', -84.08, 10.07],
     ['Panama', -80.35, 8.72],
     ['Ecuador', -78.19, -1.26],
+    ['Galápagos Islands', -90.357, -0.625],
     ['Croatia', 16.37, 45.81],
   ];
 
@@ -52,6 +58,18 @@
     label.style.left = center + 'px';
     label.style.top = (pin.offsetTop < 45 ? pin.offsetTop + 12 : pin.offsetTop - label.offsetHeight - 12) + 'px';
   }
+  // Five-degree Robinson coefficients and margins match classroom.svg.
+  const parallels = [1, 0.9986, 0.9954, 0.99, 0.9822, 0.973, 0.96, 0.9427, 0.9216, 0.8962, 0.8679, 0.835, 0.7986, 0.7597, 0.7186, 0.6732, 0.6213, 0.5722, 0.5322];
+  const northings = [0, 0.062, 0.124, 0.186, 0.248, 0.31, 0.372, 0.434, 0.4958, 0.5571, 0.6176, 0.6769, 0.7346, 0.7903, 0.8435, 0.8936, 0.9394, 0.9761, 1];
+  function project(lon, lat) {
+    const step = Math.abs(lat) / 5;
+    const i = Math.min(17, Math.floor(step));
+    const interpolate = a => a[i] + (a[i + 1] - a[i]) * (step - i);
+    return {
+      u: (720 + lon * 3.8 * interpolate(parallels)) / 1440,
+      v: (360 - Math.sign(lat) * 339 * interpolate(northings)) / 720
+    };
+  }
   const pins = destinations.map(([name, lon, lat]) => {
     const pin = document.createElement('button');
     pin.className = 'pin';
@@ -61,10 +79,10 @@
     pin.onfocus = pin.onclick = () => identify(pin);
     pin.onblur = () => identify(null);
     sheet.append(pin);
-    return {pin, u:(180 + lon) / 360, v:(90 - lat) / 180};
+    return {pin, ...project(lon, lat)};
   });
 
-  // Separate crowded pinheads while leaving the tip of each needle on its country.
+  // Separate crowded pinheads while leaving the tip of each needle on its destination.
   function placePins() {
     const {width, height} = sheet.getBoundingClientRect();
     if (!width) return;

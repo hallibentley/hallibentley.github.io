@@ -52,9 +52,10 @@ html:has(dialog[open]) {overflow:hidden}
 }
 
 #photo {
+  overflow:visible;
   background:transparent;
   border:0;
-  padding:2px;
+  padding:2px 2px 51px;
   max-width:none;
   width:fit-content;
 }
@@ -65,17 +66,29 @@ html:has(dialog[open]) {overflow:hidden}
   height:auto;
   outline:2px solid #fffdf4;
 }
-#photo button {
-  display:block;
-  margin-left:auto;
-  min-width:44px;
+:is(#photo, #atlas) .dismiss {
+  position:absolute;
+  top:calc(var(--drop, 100% - 51px) + var(--rod, 0px) + 5px);
+  right:3px;
+  isolation:isolate;
+  min-width:48px;
   min-height:44px;
-  padding:0;
-  background:none;
+  margin:0;
   border:0;
-  color:#383834;
-  font:italic 15px Georgia,serif;
-  text-align:right;
+  padding:0;
+  appearance:none;
+  background:none;
+  color:#34332e;
+  font:italic 16px Georgia,serif;
   cursor:pointer;
 }
-#photo button:focus-visible {outline:1px solid var(--ink);outline-offset:-1px}
+.dismiss::before {
+  content:"";position:absolute;inset:9px -2px;z-index:-1;
+  background:#f3f3f0 url(assets/paper.jpg) center / 1100px;
+  transform:rotate(-1deg);
+}
+:is(#photo, #atlas) .dismiss:is(:hover,:focus-visible) {color:var(--ink)}
+.dismiss:focus-visible {outline:2px solid var(--ink);outline-offset:3px}
+
+/* WebKit can show the autofocus ring even after a tap. */
+#photo.pointer-open .dismiss:focus-visible {outline:none;color:#34332e}

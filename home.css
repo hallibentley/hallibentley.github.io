@@ -57,7 +57,7 @@ h1 .sun {visibility:hidden;transform-origin:30% center;transform:translateY(-5%)
   body {margin:5vw auto}
   h1 {margin:4% 0 3%;justify-content:center}
   h1 img {width:51%}
-  .sun {width:10.8%}
+  h1 .sun {display:none}
   figure {width:36.4%;margin-inline:auto}
   figure nav {font-size:14px;gap:18px;margin-top:.78em}
   article {padding-top:6%}
