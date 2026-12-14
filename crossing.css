@@ -8,14 +8,8 @@ html:root.exposed {
   overflow:clip;
   background:#d9dad7;
 }
-.exposed::before {
-  content:"";position:fixed;inset:-100vh -200vw -100vh -100vw;transform-origin:150vw calc(100vh + var(--ground-y));pointer-events:none;
-  background:url(assets/archival-white.webp) left center / 1850px auto,url(assets/archival-white.webp) 37% 65% / 3140px auto;
-  background-blend-mode:multiply;
-  background-color:#dfe0dd;
-}
 html:root.exposed body {
-  position:fixed;margin:0;
+  position:fixed;z-index:2;margin:0;
   left:var(--left);top:var(--top);width:var(--measure-frozen);
   transform-origin:calc(var(--sheet-w) / 2 - var(--left)) calc(var(--sheet-h) / 2 - var(--paper-y));
   isolation:isolate;
@@ -59,49 +53,69 @@ html:root.exposed body {
 .exposed .bus {cursor:default}
 .exposed.rest body {pointer-events:none}
 .exposed .bus::after {bottom:1.1%;height:11.5%;left:0;right:0}
+.turnout {position:fixed;left:0;top:0;z-index:1;overflow:hidden;pointer-events:none;background:url(assets/turnout.png) center/100% 100%}
+.terrain {position:absolute;left:0;width:100%}
+.terrain i {position:absolute;height:100%;background-image:url(assets/turnout.png);background-size:inherit;background-position:inherit}
+.terrain i:nth-child(even){transform:scaleX(-1)}
+.terrain:first-child i {mask-image:linear-gradient(transparent,#000 30%)}
+.wind-sheet {position:fixed;left:0;top:0;pointer-events:none;z-index:6}
+.bus:has(.pennant) img {
+  clip-path:polygon(0 0,var(--fly) 0,var(--fly) var(--hem),var(--hoist) var(--hem),var(--hoist) 0,100% 0,100% 100%,0 100%);
+}
+.pennant {position:absolute;left:var(--fly);top:0;width:calc(var(--hoist) - var(--fly));height:var(--hem);pointer-events:none}
+.door {
+  position:absolute;left:73%;width:7.6%;top:38.8%;height:46.6%;
+  overflow:hidden;border-radius:8% 8% 0 0;
+  background:
+    linear-gradient(transparent 76%,#261c17 76% 80%,#af8150 80% 81%,#241b17 81% 89%,#bd8d53 89% 90%,#30221a 90% 98%,#ceaa78 98%),
+    linear-gradient(90deg,#150f0a33 34%,transparent 35% 58%,#100a0570 59%), radial-gradient(ellipse 50% 35% at 23% 22%,#edb875,#8b522b 54%,transparent),linear-gradient(160deg,#55341e,#211710 59%,#422919);
+}
+.door i {
+  position:absolute;inset:0 50% 0 0;transform-origin:left;
+  background:url(assets/furthur.webp) 75.884% 72.66% / 2631.58% 214.59%;
+  box-shadow:inset -1px 0 #261b11;
+  animation:open-door .86s .12s cubic-bezier(.44,0,.18,1) both;
+}
+.door i+i {inset:0 0 0 50%;transform-origin:right;background-position:79.834% 72.66%;animation-delay:.17s}
+@keyframes open-door {from{transform:scaleX(1)}to{transform:scaleX(.58)}}
 #invitation {
-  pointer-events:auto;position:fixed;inset:var(--invite-y) 0 auto;
-  width:calc(100% - 36px);max-width:800px;
-  margin:0 auto;padding:0;border:0;overflow:visible;
-  background:none;color:#2b2b28;text-align:center;
+  pointer-events:none;position:fixed;inset:0;width:100%;height:100%;
+  margin:0;padding:0;border:0;overflow:visible;
+  background:none;color:#241e1a;
 }
 html:root #invitation blockquote {
-  text-align:center;text-wrap:balance;
-  font-size:clamp(25px,2.55vw,38px);
-  line-height:1.24;
-  font-variation-settings:"opsz" 28;
+  position:absolute;top:max(6.2%,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  color:#202e37;text-align:center;width:94%;text-wrap:balance;
+  font:italic 410 clamp(20px,1.78vw,30px)/1.15 "Newsreader Quote",serif;
+  font-variation-settings:"opsz" 32;
 }
 html:root #invitation cite {
-  margin-top:clamp(8px,1.5vh,14px);
-  font-size:clamp(15px,1.2vw,18px);
-  letter-spacing:.1em;
-}
-.choices {
-  display:flex;align-items:center;justify-content:center;
-  gap:clamp(34px,4vw,62px);
-  margin-top:clamp(18px,4vh,42px);
+  margin-top:.86em;font:500 11px/1.2 Newsreader,serif;
+  text-transform:uppercase;letter-spacing:.19em;
 }
 .choices :is(a,button) {
-  font:italic 400 clamp(17px,1.43vw,21px)/1.25 Georgia,serif;
-  cursor:pointer;position:relative;
-  color:#292623;background:transparent;appearance:none;
-  padding:.7em 0;margin:0;border:0;min-height:44px;box-sizing:border-box;
+  pointer-events:auto;position:absolute;cursor:pointer;
+  background:none;border:none;padding:0;appearance:none;transform:translateX(-50%);
+  min-width:52px;min-height:52px;
 }
-.choices :is(a,button)::after {
-  content:"";position:absolute;inset:calc(50% + .66em) 0 auto;
-  height:1.5px;background:var(--ink);opacity:.85;
-  mask:url(assets/ink-rule.png) center/144% 100% no-repeat;
+.choices a {left:50%;width:var(--coach);bottom:calc(100% - var(--ground));height:calc(var(--coach)*.46)}
+.choices button {left:var(--paper-x);width:max(102px,calc(1.16 * var(--reach)));top:var(--paper-y);transform:translate(-50%,-50%);height:max(54px,calc(.8 * var(--reach)))}
+.choices :focus-visible {outline:2px dashed #152d40;outline-offset:3px}
+@media(hover:hover) and (prefers-reduced-motion:no-preference){
+  .door,.wind-sheet {transition:filter .38s}
+  html:has(.choices a:hover) .door {filter:brightness(1.18)}
+  html:has(.choices button:hover) .wind-sheet {filter:brightness(1.06)}
 }
-.choices :is(a,button):is(:hover,:focus-visible){color:#16547c}
-.choices :is(a,button):focus-visible {outline:2px solid var(--ink);outline-offset:4px}
-.choices button::after {mask-position:right}
-.choices a {text-decoration:none}
-@media(max-width:560px){
-  #invitation blockquote {max-width:15em;margin-inline:auto}
-  html:root #invitation blockquote {font-size:clamp(23px,6.55vw,28px)}
+@media(prefers-reduced-motion:reduce){.door i {animation:none;transform:scaleX(.58)}}
+@media(max-width:760px) and (orientation:portrait){
+  html:root #invitation blockquote {top:max(8%,calc(env(safe-area-inset-top) + 10px));font-size:clamp(20px,5.65vw,26px);max-width:11em}
+  html:root #invitation cite {margin-top:1em;font-size:11px}
 }
-@media(max-height:520px) {
-  html:root #invitation blockquote {font-size:20px}
-  html:root #invitation cite {margin-top:4px;font-size:14px}
-  .choices {margin-top:8px}
+@media(max-height:540px) and (orientation:landscape){
+  html:root #invitation blockquote {font-size:17px;top:3%}
+  html:root #invitation cite {margin-top:5px;font-size:10px}
+}
+@media (max-width:760px) and (orientation:portrait) {
+  html:root #invitation blockquote {max-width:94%}
+  #invitation blockquote span {display:block}
 }
