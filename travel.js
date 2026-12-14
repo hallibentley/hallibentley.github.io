@@ -1,0 +1,182 @@
+(() => {
+  const dialog = document.querySelector('#atlas');
+  const sheet = dialog.querySelector('.sheet');
+  const cord = dialog.querySelector('.cord');
+  const motion = matchMedia('(prefers-reduced-motion: reduce)');
+  // Country label anchors (longitude, latitude), not city-level itineraries.
+  const destinations = [
+    ['Ghana', -1.04, 7.72],
+    ['Seychelles', 55.48, -4.68],
+    ['South Africa', 23.67, -29.71],
+    ['Cambodia', 104.50, 12.65],
+    ['Indonesia', 101.89, -0.95],
+    ['Nepal', 83.64, 28.30],
+    ['Thailand', 101.07, 15.46],
+    ['Vietnam', 105.39, 21.72],
+    ['Czech Republic', 15.38, 49.88],
+    ['Denmark', 9.02, 55.97],
+    ['France', 2.55, 46.70],
+    ['Germany', 9.68, 50.96],
+    ['Portugal', -8.27, 39.61],
+    ['Spain', -3.46, 40.09],
+    ['Sweden', 19.02, 65.86],
+    ['United Kingdom', -2.12, 54.40],
+    ['Italy', 11.08, 44.73],
+    ['Netherlands', 5.61, 52.42],
+    ['Vatican City', 12.4534, 41.9033],
+    ['Antigua and Barbuda', -61.79, 17.08],
+    ['Bahamas', -77.15, 26.40],
+    ['Belize', -88.71, 17.20],
+    ['Dominican Republic', -70.65, 19.10],
+    ['Haiti', -72.55, 19.25],
+    ['Jamaica', -77.32, 18.14],
+    ['Mexico', -102.29, 23.92],
+    ['Saint Lucia', -60.98, 13.89],
+    ['United States', -97.48, 39.54],
+    ['Costa Rica', -84.08, 10.07],
+    ['Panama', -80.35, 8.72],
+    ['Ecuador', -78.19, -1.26],
+    ['Croatia', 16.37, 45.81],
+  ];
+
+  const label = document.createElement('span');
+  label.className = 'pin-label';
+  label.hidden = true;
+  sheet.append(label);
+  function identify(pin) {
+    label.hidden = !pin;
+    if (!pin) return;
+    label.textContent = pin.getAttribute('aria-label');
+    const margin = label.offsetWidth / 2 + 4;
+    const center = Math.min(sheet.clientWidth - margin, Math.max(margin, pin.offsetLeft));
+    label.style.left = center + 'px';
+    label.style.top = (pin.offsetTop < 45 ? pin.offsetTop + 12 : pin.offsetTop - label.offsetHeight - 12) + 'px';
+  }
+  const pins = destinations.map(([name, lon, lat]) => {
+    const pin = document.createElement('button');
+    pin.className = 'pin';
+    pin.setAttribute('aria-label', name);
+    pin.onpointerenter = e => { if (e.pointerType === 'mouse') identify(pin) };
+    pin.onpointerleave = e => { if (e.pointerType === 'mouse') identify(null) };
+    pin.onfocus = pin.onclick = () => identify(pin);
+    pin.onblur = () => identify(null);
+    sheet.append(pin);
+    return {pin, u:(180 + lon) / 360, v:(90 - lat) / 180};
+  });
+
+  // Separate crowded pinheads while leaving the tip of each needle on its country.
+  function placePins() {
+    const {width, height} = sheet.getBoundingClientRect();
+    if (!width) return;
+    identify(null);
+    const gap = width < 600 ? 11 : 15;
+    for (const p of pins) {
+      p.x = p.u * width;
+      p.y = p.v * height - gap * .67;
+    }
+    for (let pass = 0; pass < 36; pass++) {
+      for (let i = 0; i < pins.length; i++) {
+        const a = pins[i];
+        for (let j = i + 1; j < pins.length; j++) {
+          const b = pins[j];
+          const dx = a.x - b.x, dy = a.y - b.y;
+          const distance = Math.hypot(dx, dy);
+          if (distance >= gap || !distance) continue;
+          const shift = (gap - distance) / (2 * distance);
+          a.x += dx * shift;
+          a.y += dy * shift;
+          b.x -= dx * shift;
+          b.y -= dy * shift;
+        }
+      }
+    }
+    for (const {x,y,u,v,pin} of pins) {
+      const dx = u * width - x, dy = v * height - y;
+      pin.style.left = x + 'px';
+      pin.style.top = y + 'px';
+      pin.style.setProperty('--needle', Math.hypot(dx, dy) + 'px');
+      pin.style.setProperty('--angle', Math.atan2(-dx, dy) + 'rad');
+    }
+  }
+  sheet.addEventListener('click', event => {
+    if (event.target.closest('.pin')) return;
+    const rect = sheet.getBoundingClientRect();
+    const x = event.clientX - rect.left, y = event.clientY - rect.top;
+    let nearest, distance = 18;
+    for (const p of pins) {
+      const d = Math.hypot(x - p.x, y - p.y);
+      if (d < distance) { nearest = p.pin; distance = d }
+    }
+    identify(nearest);
+  });
+
+  let fraction = 0, frame, drag, target = 0, closing = false;
+  function draw(value) {
+    fraction = Math.min(1, Math.max(0, value));
+    dialog.style.setProperty('--drop', fraction * sheet.getBoundingClientRect().height + 'px');
+    sheet.inert = fraction !== 1;
+  }
+  new ResizeObserver(() => {placePins(); draw(fraction)}).observe(sheet);
+
+  function roll(to, dismiss = false) {
+    cancelAnimationFrame(frame);
+    drag = null;
+    closing = dismiss;
+    identify(null);
+    target = to;
+    cord.setAttribute('aria-expanded', String(Boolean(to)));
+    cord.setAttribute('aria-label', to ? 'Roll up map' : 'Unroll map');
+    const start = fraction;
+    const duration = (to ? 850 : 490) * Math.abs(to - start);
+    let began;
+    function tick(now) {
+      began ??= now;
+      const t = motion.matches || !duration ? 1 : Math.min(1, (now - began) / duration);
+      draw(start + (to - start) * t * t * (3 - 2 * t));
+      if (t < 1) frame = requestAnimationFrame(tick);
+      else {
+        draw(to);
+        if (dismiss) dialog.close();
+      }
+    }
+    if (motion.matches) tick(0);
+    else frame = requestAnimationFrame(tick);
+  }
+  document.querySelector('.travel').onclick = () => {
+    dialog.showModal();
+    draw(0);
+    roll(1);
+  };
+  function dismiss() {
+    if (!closing) roll(0, true);
+  }
+  dialog.oncancel = event => {event.preventDefault(); dismiss()};
+  dialog.querySelector('.dismiss').onclick = dismiss;
+  dialog.onclick = event => {
+    if (event.target === dialog || event.target === sheet.parentElement) dismiss();
+  };
+  motion.onchange = () => {
+    if (dialog.open && motion.matches) roll(target, closing);
+  };
+  cord.onpointerdown = event => {
+    if (closing || !event.isPrimary || event.button !== 0) return;
+    drag = {id:event.pointerId, y:event.clientY, start:fraction, moved:false};
+    cord.setPointerCapture(event.pointerId);
+  };
+  cord.onpointermove = event => {
+    if (drag?.id !== event.pointerId) return;
+    const dy = event.clientY - drag.y;
+    if (!drag.moved && Math.abs(dy) < 4) return;
+    drag.moved = true;
+    cancelAnimationFrame(frame);
+    draw(drag.start + dy / sheet.getBoundingClientRect().height);
+  };
+  cord.onpointerup = event => {
+    if (drag?.id !== event.pointerId) return;
+    roll(drag.moved ? Number(fraction >= .5) : 1 - target);
+  };
+  cord.onpointercancel = () => {if (drag) roll(target)};
+  cord.onclick = event => {
+    if (!closing && !event.detail) roll(1 - target);
+  };
+})();
