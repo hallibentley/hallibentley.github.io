@@ -87,7 +87,11 @@
     const {width, height} = sheet.getBoundingClientRect();
     if (!width) return;
     identify(null);
-    const gap = width < 600 ? 11 : 15;
+    const desktop = matchMedia('(min-width: 761px) and (hover: hover)').matches;
+    const diameter = desktop ? Math.max(6, Math.round(width * .014)) : 0;
+    if (desktop) sheet.style.setProperty('--pin-size', diameter + 'px');
+    else sheet.style.removeProperty('--pin-size');
+    const gap = Math.max(width < 600 ? 11 : 15, diameter + 6);
     for (const p of pins) {
       p.x = p.u * width;
       p.y = p.v * height - gap * .67;
