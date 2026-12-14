@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Halli Bentley</title>
 <link rel="icon" href="assets/favicon.svg?v=h" type="image/svg+xml">
-<link rel="stylesheet" href="home.css?v=letterpress">
+<link rel="stylesheet" href="home.css?v=archival-white">
 <link rel="stylesheet" href="biography.css">
 <link rel="stylesheet" href="contact.css?v=atlas38">
 <link rel="stylesheet" href="travel.css?v=atlas38b">
@@ -67,6 +67,16 @@
 </dialog>
 <script src="contact.js?v=1"></script>
 <script>
+  // Keep the single E1 sheet at proof scale, expanding only to cover longer pages.
+  function fitPaper() {
+    const root = document.documentElement;
+    const width = Math.ceil(Math.max(1600, innerWidth, root.scrollHeight * 3200 / 2688));
+    root.style.setProperty('--paper-width', width + 'px');
+  }
+  fitPaper();
+  window.addEventListener('resize', fitPaper);
+  new ResizeObserver(fitPaper).observe(document.body);
+
   const photo = document.querySelector('#photo');
   const photoImage = photo.querySelector('img');
   for (const link of document.querySelectorAll('[aria-controls="photo"]')) {
