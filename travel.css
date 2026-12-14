@@ -73,7 +73,7 @@
 .cord::after {top:24px;width:14px;height:14px;border:2px solid #62533a;border-radius:50%;box-shadow:0 1px #dac495,inset 0 1px #dac495,0 -1px #443928}
 #atlas .pin {
   position:absolute;transform:translate(-50%,-50%);
-  width:16px;height:16px;z-index:1;
+  width:max(16px,var(--pin-size, 6px));height:max(16px,var(--pin-size, 6px));z-index:1;
 }
 .pin::before, .pin::after {content:"";position:absolute;left:50%;top:50%;pointer-events:none}
 .pin::before {
@@ -81,7 +81,7 @@
   transform-origin:top left;transform:rotate(var(--angle));
 }
 .pin::after {
-  transform:translate(-50%,-50%);width:6px;height:6px;border-radius:50%;
+  transform:translate(-50%,-50%);width:var(--pin-size, 6px);height:var(--pin-size, 6px);border-radius:50%;
   background:radial-gradient(circle at 36% 32%,#da8370,#b53229 35%,#8e3024 86%);
   box-shadow:0 .5px .6px #512316aa;
 }
