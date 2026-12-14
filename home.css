@@ -26,7 +26,7 @@ figure nav :is(a,button)::after {
 figure nav :is(a,button):nth-child(2)::after {mask-position:left;transform:rotate(.52deg)}
 figure nav :is(a,button):nth-child(3)::after {mask-position:right;transform:rotate(-.38deg)}
 
-h1 img {mix-blend-mode:normal;transform:rotate(-.55deg)}
+h1 img {height:auto;mix-blend-mode:normal;transform:rotate(-.55deg);scale:1.15;transform-origin:left 22%}
 h1 .sun {visibility:hidden;transform-origin:30% center;transform:translateY(-5%) scale(.65)}
 @media(min-width:761px) {
   body {width:80%;max-width:1110px;margin:clamp(20px,4.1vh,60px) auto;line-height:1.49}
@@ -48,6 +48,7 @@ h1 .sun {visibility:hidden;transform-origin:30% center;transform:translateY(-5%)
   body {width:83%;margin:2.25vh auto;line-height:1.39}
   article p {margin-bottom:.74em}
   h1 {margin:1.5vh 0 .6vh}
+  h1 img {translate:0 .52vh}
   main {margin-bottom:2.3vh}
 }
 @media(min-width:761px) and (max-width:1050px) {
@@ -56,7 +57,7 @@ h1 .sun {visibility:hidden;transform-origin:30% center;transform:translateY(-5%)
 @media(max-width:760px) {
   body {margin:5vw auto}
   h1 {margin:4% 0 3%;justify-content:center}
-  h1 img {width:51%}
+  h1 img {width:51%;transform-origin:center 34%;translate:-1.5% 0}
   h1 .sun {display:none}
   figure {width:36.4%;margin-inline:auto}
   figure nav {font-size:14px;gap:18px;margin-top:.78em}
@@ -80,17 +81,17 @@ footer {
   justify-content:flex-end;
 }
 .road {
+  z-index:2; /* Keep the bus tappable over the article padding in landscape. */
   --bus-width:min(8.568cqw,90px);
   position:absolute;
   inset:0 0 auto;
   height:0;
   overflow-x:clip;
   container-type:inline-size;
-  mix-blend-mode:multiply;
 }
 .bus {
   position:absolute;
-  bottom:calc(100% + .5px);
+  bottom:calc(100% - var(--bus-width) * .018);
   left:25%;
   transform:translateX(-50%);
   width:var(--bus-width);
