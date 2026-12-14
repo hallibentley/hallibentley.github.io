@@ -41,8 +41,14 @@
     const size=pos.width, x0=pos.left+size/2, y0=pos.bottom-size*.018;
     const midY=height/2-scroll;
     root.style.setProperty('--ground-y',midY+'px');
-    root.append(bus);
-    bus.style.cssText=`position:fixed;left:${-size*.5595}px;top:${-pos.height+size*.018}px;width:${size}px;bottom:auto;transform-origin:55.95% calc(100% - ${size*.018}px);z-index:5`;
+    const small=w<761, low=h<520;
+    const full=Math.min(small ? .56 : .628,h*.79/height,1.47*h/w);
+    const finalWidth=Math.min(432,w*(small?.70:.49),h*.56);
+    // Keep the artwork and rotating hubs at the largest presentation size.
+    // The route stays in footer pixels. Only shrink the composited image.
+    const paintWidth=Math.max(size,finalWidth);
+    const ratio=paintWidth/size;
+    const axleY=paintWidth*(.5-.018);
     const hubs=current.hubs=[.226,.893].map(x=>{
       const hub=document.createElement('span');
       hub.className='hub';
@@ -51,9 +57,6 @@
       bus.append(hub);
       return hub;
     });
-    const small=w<761, low=h<520;
-    const full=Math.min(small ? .56 : .628,h*.79/height,1.47*h/w);
-    const finalWidth=Math.min(432,w*(small?.70:.49),h*.56);
     const baseline=h*(low?.41:small?.455:.48);
     const gap=Math.min(46,Math.max(17,h*.052));
     invitation.style.setProperty('--invite-y',baseline+gap+'px');
@@ -83,6 +86,9 @@
     // Compose from travelled distance. The camera can never overtake the
     // vehicle, even while its magnification and vertical framing change.
     const total=distance(stop), end=finalWidth/size;
+    const restX=w/2+.0595*finalWidth, restY=baseline+depth*end;
+    root.append(bus);
+    bus.style.cssText=`position:fixed;left:${restX-paintWidth*.5595}px;top:${restY-axleY}px;width:${paintWidth}px;bottom:auto;transform-origin:55.95% ${axleY}px;z-index:5`;
     const frames=[], ride=[], hubsTurn=[], shade=[];
     const count=Math.ceil(finish/16);
     const ease=t=>{t=clamp(t);return t**3*(10+t*(-15+6*t))};
@@ -114,11 +120,11 @@
       const tail=rear+.58*impulse(rearAt+39,46,131)-load+shimmy;
       const pitch=Math.atan2(depth*(nose-tail),span)*180/Math.PI;
       const drop=depth*((nose+tail)*.5+shimmy);
-      ride.push({transform:`translate(${screenX+pivot*Math.cos(a)}px,${screenY+pivot*Math.sin(a)+drop*scale}px) rotate(${angle+pitch}deg) scale(${scale})`});
+      ride.push({transform:`translate(${screenX+pivot*Math.cos(a)-restX}px,${screenY+pivot*Math.sin(a)+drop*scale-restY}px) rotate(${angle+pitch}deg) scale(${scale/ratio})`});
       hubsTurn.push({transform:'rotate('+(d/(size*.066))+'rad)'});
       const correction=depth*(front+rear)/2-drop;
       shade.push({opacity:smooth(ms/2300),
-        transform:'translateY('+correction+'px) rotate('+(Math.atan2(depth*(front-rear),span)*180/Math.PI-pitch)+'deg)'});
+        transform:'translateY('+correction*ratio+'px) rotate('+(Math.atan2(depth*(front-rear),span)*180/Math.PI-pitch)+'deg)'});
     }
     function move(el,keys,options={}){
       const animation=el.animate(keys,{duration:reduced.matches?0:finish,fill:'both',...options});
@@ -140,13 +146,16 @@
     move(scene,[0,.48,1,.76,.93,1.38,.79,.88].map(curl),
       {pseudoElement:'::before',duration:reduced.matches?0:7920});
     move(root,frames,{pseudoElement:'::before'});
-    move(bus,ride);
+    const travel=move(bus,ride);
     hubs.forEach(hub=>move(hub,hubsTurn));
     move(bus,shade,{pseudoElement:'::after'});
     const camera=move(scene,frames);
     camera.finished.then(()=>{
       if (trip!==current) return;
       root.classList.add('rest');
+      // Rest at the same coordinates without a retained transform layer.
+      bus.style.transform="none";
+      travel.cancel();
       for(const el of [scene.querySelector('header'),scene.querySelector('main'),scene.querySelector('footer')]) el.inert=true;
       invitation.showPopover();
       if (!reduced.matches) {
