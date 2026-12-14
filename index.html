@@ -30,7 +30,7 @@
 </main>
 <footer>
   <span class="road">
-    <a class="bus" href="miscellanea.html" aria-label="Miscellanea" draggable="false"><img src="assets/furthur.png" alt="" draggable="false"></a>
+    <a class="bus" href="miscellanea.html" aria-label="Miscellanea" draggable="false"><img src="assets/furthur-blue.png" alt="" draggable="false"></a>
   </span>
   <blockquote>“There are more things in heaven and earth, Horatio, than are dreamt of in your philosophy.”<br>— Shakespeare</blockquote></footer>
 <dialog id="photo">
@@ -78,7 +78,45 @@
   bus.addEventListener('animationend', event => {
     if (event.animationName === 'drive') bus.classList.remove('driving');
   });
-  reducedMotion.addEventListener('change', () => bus.classList.remove('driving'));
+  let pointerType;
+  let departure;
+  bus.addEventListener('pointerdown', event => {
+    pointerType = event.pointerType;
+  });
+  bus.addEventListener('click', event => {
+    const input = event.pointerType || pointerType;
+    pointerType = undefined;
+    if (!event.detail || event.button !== 0 || event.metaKey || event.ctrlKey ||
+        event.altKey || event.shiftKey || reducedMotion.matches ||
+        (input !== 'touch' && input !== 'pen') || !bus.animate) return;
+
+    event.preventDefault();
+    if (departure) return;
+    const start = getComputedStyle(bus).translate;
+    bus.classList.remove('driving');
+    departure = bus.animate([
+      { translate: start },
+      { translate: 'calc(75cqw + 51%)' }
+    ], { duration: 1250, easing: 'cubic-bezier(.28,.12,.68,.72)', fill: 'forwards' });
+    departure.onfinish = () => location.assign(bus.href);
+  });
+
+  function resetBus() {
+    bus.classList.remove('driving');
+    if (departure) {
+      departure.onfinish = null;
+      departure.cancel();
+      departure = undefined;
+    }
+    pointerType = undefined;
+  }
+  window.addEventListener('pageshow', event => {
+    if (event.persisted) resetBus();
+  });
+  reducedMotion.addEventListener('change', () => {
+    if (departure && reducedMotion.matches) departure.finish();
+    bus.classList.remove('driving');
+  });
 </script>
   <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "dde485522fa3471aa941e64cf379a172"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
