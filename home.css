@@ -1,5 +1,10 @@
 @import url("style.css?v=blue");
 
+html {
+  background:#f6f8f7 url(assets/archival-white.webp) center top / var(--paper-width, max(1600px, 100vw, 119.048vh)) auto no-repeat;
+}
+body {background:none}
+
 figure nav {
   position:relative;
   width:max-content;
