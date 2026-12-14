@@ -1,0 +1,53 @@
+/* The original body is the camera rig. The paper is its back plane,
+   not an overflow boundary for the ink or the wheels. */
+html:root.exposed {
+  display:block;
+  padding:0;
+  height:100dvh;
+  min-height:0;
+  overflow:clip;
+  background:#d3d4d1;
+}
+.exposed::before {
+  content:"";position:fixed;inset:0;pointer-events:none;
+  background:url(assets/archival-white.webp) center / max(100vw,1480px) auto;
+  mix-blend-mode:multiply;opacity:.48;
+}
+html:root.exposed body {
+  position:fixed;margin:0;
+  left:var(--left);top:var(--top);width:var(--measure-frozen);
+  transform-origin:calc(var(--sheet-w) / 2 - var(--left)) calc(var(--sheet-h) / 2 - var(--paper-y));
+  isolation:isolate;
+}
+.exposed body::before {
+  content:"";position:absolute;z-index:-1;pointer-events:none;
+  left:calc(-1 * var(--left));top:calc(-1 * var(--paper-y));
+  width:var(--sheet-w);height:var(--sheet-h);
+  background:#f6f8f7 url(assets/archival-white.webp) center top / var(--paper-width) auto no-repeat;
+  box-shadow:0 1px 0 #c2c3bd,0 2px 2px #21242033,2px 6px 9px -4px #262b2536,
+             6px 19px 30px -12px #20252040;
+}
+.exposed body::after {
+  content:"";position:absolute;pointer-events:none;z-index:-2;
+  left:calc(var(--sheet-w)*.01 - var(--left));top:calc(var(--sheet-h)*.85 - var(--paper-y));
+  height:calc(var(--sheet-h)*.15);width:calc(var(--sheet-w)*.47);
+  transform:rotate(-.46deg);
+  box-shadow:0 8px 13px -5px rgb(30 35 32 / .16);
+}
+.exposed .road {overflow:visible}
+.exposed .bus {transform-origin:50% 97%;outline:none}
+.exposed .bus img {position:relative}
+.exposed .bus::after {
+  content:"";position:absolute;left:1%;right:-2%;bottom:-5.4%;height:14%;
+  pointer-events:none;z-index:-1;
+  background:
+    radial-gradient(ellipse 10% 32% at 22% 52%,#181710a6,transparent),
+    radial-gradient(ellipse 9% 32% at 88% 52%,#181710a6,transparent),
+    radial-gradient(ellipse 51% 49% at 51% 56%,#17161163,transparent);
+  opacity:var(--contact,0);
+}
+@media(prefers-reduced-motion:no-preference) {
+  .exposed .bus img {animation:suspension .59s steps(2) infinite}
+}
+.exposed.resting {cursor:zoom-in}
+.exposed.resting body {pointer-events:none}
