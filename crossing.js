@@ -32,7 +32,7 @@
     if (trip || (!fast && reduced.matches)) return;
     const w=root.clientWidth,h=innerHeight,height=Math.max(h,root.scrollHeight),scroll=scrollY;
     const bounds=scene.getBoundingClientRect(), pos=bus.getBoundingClientRect();
-    const current=trip={scroll,keyboard,animations:[],hubs:[]};
+    const current=trip={viewportWidth:innerWidth,viewportHeight:h,scroll,keyboard,animations:[],hubs:[]};
     for(const [name,value] of Object.entries({
       left:bounds.left,top:bounds.top,'measure-frozen':bounds.width,
       'paper-y':bounds.top+scroll,'sheet-w':w,'sheet-h':height
@@ -175,6 +175,12 @@
     if(e.code==='Space' && e.target===bus){e.preventDefault();depart(true,true)}
     if(e.key==='Tab' && trip&&!root.classList.contains('rest'))reset();
   });
-  addEventListener('resize',reset);
+  addEventListener('resize',()=>{
+    if (!trip) return;
+    // Mobile browser bars can resize the viewport as the sheet locks.
+    // Keep this trip's camera coordinates until rotation or a width change.
+    if (innerWidth===trip.viewportWidth && Math.abs(innerHeight-trip.viewportHeight) < trip.viewportHeight*.25) return;
+    reset();
+  });
   reduced.addEventListener('change',reset);
 })();
