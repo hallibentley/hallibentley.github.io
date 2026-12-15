@@ -145,7 +145,8 @@ function enter(context){
   function carry(t){
     const pick=ramp(t,2580,3810),place=ramp(t,10700,12200);
     if(!fallen){
-      page.freeze();const initial=cam.clone();pose(0);
+      page.freeze();page.paper.style.visibility='hidden';
+      const initial=cam.clone();pose(0);
       fallen=page.paper.nodes.map(n=>{
         const ray=new THREE.Raycaster();
         ray.setFromCamera(new THREE.Vector2(2*(page.x+n.x)/w-1,1-2*(page.y+n.y)/h),cam);
@@ -240,6 +241,11 @@ function enter(context){
     if(journey.releasePrint && t>=2410)releasePrint();
     // Leaves fold against the jambs, independent of the walker.
     if(flag&&t<6700)flag.needsUpdate=true;
+    else if(journey.flagFrame!=null){
+      // The roof is out of frame. Stop the separate fabric pixel loop.
+      cancelAnimationFrame(journey.flagFrame);
+      journey.flagFrame=null;
+    }
     const rest=journey.opening||0;
     const angle=rest+(1.512-rest)*linkage(t/1490);
     fold(angle);
@@ -247,7 +253,7 @@ function enter(context){
 
     sheet.visible=t>=2580;
     if(sheet.visible){
-      page.paper.style.visibility='hidden';carry(t);
+      carry(t);
       sheet.castShadow=t>=10570;
     }
     draw();
@@ -255,8 +261,11 @@ function enter(context){
       gc.clearRect(0,0,w,h);
       if(page)paintFaces?.(t);
       if(t<2700)hand(gc,t,rect.x,rect.y,rect.width);
-    }else gesture.remove();
-    if(t>=2700)journey.remark.remove();
+    }else if(gesture.isConnected){
+      gesture.remove();
+      gesture.width=gesture.height=0;
+    }
+    if(t>=2700&&journey.remark.isConnected)journey.remark.remove();
   };
 }
 
@@ -376,7 +385,7 @@ function inside(context){
 // come from the actual meshes, including the two folding leaf pivots.
 function coachFaces(ctx,cam,w,h,front,doors,sheet){
   const pv=new THREE.Matrix4(), projection=new THREE.Matrix4();
-  const clip=V();
+  const clip=V(),sx=ctx.canvas.width/w,sy=ctx.canvas.height/h;
   function face(mesh,texture,z,sw,sh){
     projection.multiplyMatrices(pv,mesh.matrixWorld);
     const e=projection.elements;
@@ -389,36 +398,35 @@ function coachFaces(ctx,cam,w,h,front,doors,sheet){
     // Adaptive affine patches keep the perspective error subpixel without
     // stretching the entire bus to the size of the door close-up.
     function patch(a,b,c,d,level){
-      // Skip the transparent stairwell, especially once it fills the view.
-      if(mesh===front && a.u>=416/570 && b.u<=460/570 && a.v>=110/285 && c.v<=251/285)return;
       if(Math.max(a.d,b.d,c.d,d.d)<.02)return;
       if(Math.min(a.d,b.d,c.d,d.d)>.02){
         if(Math.max(a.x,b.x,c.x,d.x)<0||Math.min(a.x,b.x,c.x,d.x)>w||
            Math.max(a.y,b.y,c.y,d.y)<0||Math.min(a.y,b.y,c.y,d.y)>h)return;
         const dx=b.x-a.x,dy=b.y-a.y,ex=c.x-a.x,ey=c.y-a.y;
         if(dx*ey-dy*ex<=0)return;
-        const horizontal=Math.hypot(dx,dy)*Math.abs(b.d-a.d)/(b.d+a.d);
-        const vertical=Math.hypot(ex,ey)*Math.abs(c.d-a.d)/(c.d+a.d);
-        const skew=Math.max(Math.abs(a.x+d.x-b.x-c.x),Math.abs(a.y+d.y-b.y-c.y));
-        // Long narrow leaves need more samples on the foreshortened axis.
-        if(level<9 && vertical>Math.max(.5,4*horizontal,skew)){
-          const v=(a.v+c.v)/2,l=point(a.u,v),r=point(b.u,v);
-          patch(a,b,l,r,level+1);patch(l,r,c,d,level+1);return;
-        }
-        if(level<9 && horizontal>Math.max(.5,4*vertical,skew)){
-          const u=(a.u+b.u)/2,l=point(u,a.v),r=point(u,c.v);
-          patch(a,l,c,r,level+1);patch(l,b,r,d,level+1);return;
-        }
-        if(Math.max(horizontal,vertical,skew)<.5||level>=9){
+        // Fit the affine plane about the patch centre. The mixed term
+        // then contributes only a quarter of the corner-to-corner skew.
+        const ux=d.x-b.x-c.x+a.x,uy=d.y-b.y-c.y+a.y;
+        const hx=Math.hypot(dx,dy)*Math.abs(b.d-a.d)/(b.d+a.d);
+        const vy=Math.hypot(ex,ey)*Math.abs(c.d-a.d)/(c.d+a.d);
+        const skew=Math.hypot(ux,uy);
+        if(level>=9 || (hx+vy+skew)*.25<.5){
           const x=a.u*texture.width,y=a.v*texture.height;
           const width=(b.u-a.u)*texture.width,height=(c.v-a.v)*texture.height;
-          ctx.save();
-          ctx.transform(dx/width,dy/width,ex/height,ey/height,a.x,a.y);
+          ctx.setTransform(sx*(dx+ux/2)/width,sy*(dy+uy/2)/width,
+            sx*(ex+ux/2)/height,sy*(ey+uy/2)/height,sx*(a.x-ux/4),sy*(a.y-uy/4));
           const padX=Math.min(.5,width*.5/Math.max(1,Math.hypot(dx,dy)));
           const padY=Math.min(.5,height*.5/Math.max(1,Math.hypot(ex,ey)));
           ctx.drawImage(texture,x-padX,y-padY,width+2*padX,height+2*padY,-padX,-padY,width+2*padX,height+2*padY);
-          ctx.restore();
           return;
+        }
+        if(vy>hx*3){
+          const v=(a.v+c.v)/2,l=point(a.u,v),r=point(b.u,v);
+          patch(a,b,l,r,level+1);patch(l,r,c,d,level+1);return;
+        }
+        if(hx>vy*3){
+          const u=(a.u+b.u)/2,l=point(u,a.v),r=point(u,c.v);
+          patch(a,l,c,r,level+1);patch(l,b,r,d,level+1);return;
         }
       }
       if(level>=9)return;
@@ -427,7 +435,15 @@ function coachFaces(ctx,cam,w,h,front,doors,sheet){
       patch(a,top,left,mid,level+1);patch(top,b,mid,right,level+1);
       patch(left,mid,c,bottom,level+1);patch(mid,right,bottom,d,level+1);
     }
-    patch(point(0,0),point(1,0),point(0,1),point(1,1),0);
+    function region(x,y,r,b){
+      patch(point(x,y),point(r,y),point(x,b),point(r,b),0);
+    }
+    if(mesh!==front)return region(0,0,1,1);
+    // Bound the empty opening exactly before subdividing. Most of the
+    // screen is inside this cutout by the time the camera reaches the steps.
+    const l=416/570,r=460/570,top=110/285,bottom=251/285;
+    region(0,0,l,1);region(r,0,1,1);
+    region(l,0,r,top);region(l,bottom,r,1);
   }
   return t=>{
     if(t>=7440)return;
