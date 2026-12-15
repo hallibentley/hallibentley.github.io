@@ -1,0 +1,24 @@
+.remark {
+  position:fixed;z-index:12;pointer-events:none;opacity:0;
+  transform:translate(-50%,-100%) rotate(-3deg);
+  font:italic 480 clamp(17px,1.55vw,25px)/1.15 "Newsreader Quote",serif;
+  color:#272521;white-space:nowrap;padding:.53em .94em .4em;
+  border-radius:49% 52% 47% 50%/50% 49% 53% 51%;
+  background:#f7f5eb url(assets/archival-white.webp) center/800px;
+}
+.remark::after {content:'';position:absolute;bottom:-.42em;left:54%;width:.7em;height:.65em;background:#f7f6ef;clip-path:polygon(0 0,100% 0,26% 100%)}
+.dinette {
+  position:fixed;z-index:11; background:url(assets/dinette.jpg) center/100% 100%;
+}
+.glass {position:absolute;left:37.7%;top:25.9%;width:19.9%;height:24%;border-radius:13% / 20%;overflow:hidden}
+.glass :is(iframe,video,button) {width:100%;height:100%;border:0;padding:0;background:transparent}
+.table-page {position:absolute;cursor:pointer;background:none;min-width:62px;min-height:52px;border:none;transform:translate(-50%,-50%)}
+.table-page:focus-visible {outline:2px dashed #fff5d9;outline-offset:4px}
+.wind-sheet.carried {z-index:13;pointer-events:none}
+html:has(.table-page:hover) .wind-sheet {filter:brightness(1.06)}
+html:root.exposed.returning body {z-index:15}
+.dinette .glass {left:40.65%;top:22.4%;width:18.15%;height:21.9%;border-radius:16% / 21%}
+.glass button {cursor:pointer;transition:background-color .55s ease-out}
+.glass button[aria-pressed=true] {background-color:#adc4bd42;box-shadow:inset 0 0 2em #221c1e88}
+.glass:focus-within {outline:2px dashed #fff5d9;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.glass button {transition:none}}

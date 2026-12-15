@@ -2,7 +2,7 @@
   const root = document.documentElement, scene = document.body;
   const bus = document.querySelector('.bus'), invitation = document.querySelector('#invitation');
   const road=bus.parentNode;
-  const leave = invitation.querySelector('button');
+  const leave = invitation.querySelector('.leave');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const clamp = x => Math.max(0, Math.min(1, x));
   const smooth = x => (x=clamp(x), x*x*(3-2*x));
@@ -16,19 +16,28 @@
   door.className='door';
   door.setAttribute('aria-hidden','true');
   door.innerHTML='<i></i><i></i>';
-  const board=invitation.querySelector('a');
+  const board=invitation.querySelector('.board');
   let trip;
   function reset() {
     if (!trip) return;
     const {scroll, hubs, keyboard, animations} = trip;
     trip.cleanup?.();
+    trip.stopMedia?.();
+    trip.room?.remove();
+    trip.remark?.remove();
+    trip.stage?.remove();
+    trip.footerBus?.remove();
+    cancelAnimationFrame(trip.motion);
+    root.classList.remove('returning');
     cancelAnimationFrame(trip.flagFrame);
     bus.querySelector(".pennant")?.remove();
     trip = null;
+    cue("home",null);
     if (invitation.matches(':popover-open')) invitation.hidePopover();
     animations.forEach(a=>a.cancel());
     hubs.forEach(h=>h.remove());
     door.remove();
+    door.style.removeProperty("visibility");
     turnout.remove();
     road.append(bus);
     bus.removeAttribute("style");
@@ -78,9 +87,9 @@
     invitation.style.setProperty('--pin',pin+'px');
     invitation.style.setProperty('--ground',baseline+.015*finalWidth+'px');
     invitation.style.setProperty('--coach',finalWidth+'px');
-    // Three depths from the same continuous photograph. The field stops
-    // short of the utility pole so the wires and pole stay together.
-    const plateH=Math.max(h*1.31,w*.93),plateW=plateH*1.5;
+    // Field, vegetation, asphalt and shoulder share one ground projection. Crop
+    // before the pole to avoid splitting it at the horizon.
+    const plateH=Math.max(h*1.31,w*1.04),plateW=plateH*1.5;
     turnout.style.cssText=`width:${plateW}px;height:${plateH}px;transform-origin:0 60%`;
     function surface(top,bottom,width){
       const band=document.createElement('div');
@@ -93,9 +102,12 @@
       }
       return band;
     }
-    const field=surface(.508,.57,plateW*.9);
-    const lane=surface(.566,1,plateW);
-    turnout.replaceChildren(field,lane);
+    const tileWidth=plateW*.89;
+    // Keep the ridge and all distant tree crowns with their roots.
+    // The near plate starts on bare grass just above the fence posts.
+    const lane=surface(.511,1,tileWidth);
+    lane.style.maskImage='linear-gradient(transparent,black 1.25%)';
+    turnout.replaceChildren(lane);
     root.prepend(turnout);
     // Distances in sheet pixels. The two contact patches straddle the edge
     // for 580 ms, regardless of the scale at which the camera sees them.
@@ -125,7 +137,7 @@
     const restX=center+.0595*finalWidth, restY=baseline+depth*end;
     root.append(bus);
     bus.style.cssText=`position:fixed;left:${restX-paintWidth*.5595}px;top:${restY-axleY}px;width:${paintWidth}px;bottom:auto;transform-origin:55.95% ${axleY}px;z-index:5`;
-    const landscape=[],grass=[],asphalt=[],frames=[], ride=[], hubsTurn=[], shade=[];
+    const landscape=[],asphalt=[],frames=[], ride=[], hubsTurn=[], shade=[];
     let roadShift=0,lastX=x0,lastD=0,lastZoom=1,lastScale=1;
     const count=Math.ceil(finish/16);
     const ease=t=>{t=clamp(t);return t**3*(10+t*(-15+6*t))};
@@ -148,12 +160,13 @@
       if(n)roadShift+=cameraX-(lastX-w/2)/lastZoom
         -(d-lastD)*.5*(scale/zoom+lastScale/lastZoom);
       lastX=screenX;lastD=d;lastZoom=zoom;lastScale=scale;
-      const far=roadShift*.064;
-      const offset=w/2+zoom*(far-.433*plateW);
+      // Similar triangles: use the foot of the hillside vs tire line
+      // measured from the plate horizon, independent of elapsed time.
+      const far=roadShift*(.503-.494)/(.60-.494);
+      const offset=w/2+zoom*(far-.405*plateW);
       const wheelY=screenY+depth*scale;
       landscape.push({transform:`translate(${offset}px,${wheelY-.6*plateH}px) scale(${zoom})`});
-      grass.push({transform:`translateX(${.36*roadShift-far-.9*plateW}px)`});
-      asphalt.push({transform:`translateX(${roadShift-far-plateW}px)`});
+      asphalt.push({transform:`translateX(${roadShift-far-tileWidth}px)`});
       const tx=screenX-w/2-scale*(x*Math.cos(a)-y*Math.sin(a));
       const ty=screenY-midY-scale*(x*Math.sin(a)+y*Math.cos(a));
       frames.push({transform:`translate(${tx}px,${ty}px) scale(${scale}) rotate(${angle}deg)`});
@@ -211,12 +224,14 @@
     for(const [keys,pseudoElement] of [[edgeFrames,'::before'],[castFrames,'::after']])
       move(scene,keys,{pseudoElement,duration:reduced.matches?0:7200});
     move(turnout,landscape);
-    move(field,grass);
+
     move(lane,asphalt);
     const travel=move(bus,ride);
     hubs.forEach(hub=>move(hub,hubsTurn));
     move(bus,shade,{pseudoElement:'::after'});
     const camera=move(scene,frames);
+    current.route={w,h,midY,height,restY,finalWidth,center,camera,edgeFrames};
+    cue('travel',camera,{brake,stop,frontAt,rearAt});
     if(!reduced.matches){
       const paint=cloth(bus,()=>performance.now()/1000,()=>{
         const time=Number(camera.currentTime)||0;
@@ -241,6 +256,7 @@
       const arrival=2110;
       const quoteAt=arrival-285;
       bus.append(door);
+      cue("idle",camera);
       invitation.inert=!reduced.matches;
       invitation.showPopover();
       if (!reduced.matches) {
@@ -265,12 +281,21 @@
       (e.target===board?leave:board).focus({preventScroll:true});
     }
   });
-  leave.onclick=reset;
+  function choose(boarding){
+    if(!trip||trip.busy||invitation.inert)return;
+    const journey=trip;
+    trip.busy=true;
+    invitation.inert=true;
+    runPassage({journey,boarding,root,scene,invitation,bus,turnout,door,road,reset,
+      reduced:reduced.matches,active:()=>trip===journey});
+  }
+  board.onclick=()=>choose(true);
+  leave.onclick=()=>choose(false);
   bus.onclick=e=>{e.preventDefault();depart(true,!e.detail)};
   bus.onpointermove=e=>{if(e.pointerType==='mouse')depart(false)};
   document.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey||document.querySelector('dialog[open]'))return;
-    if(e.key==='Escape')reset();
+    if(e.key==='Escape'){reset();return}
     if(e.key.toLowerCase()==='r'){reset();bus.scrollIntoView({block:'nearest'});depart(true,true)}
     if(e.code==='Space' && e.target===bus){e.preventDefault();depart(true,true)}
     if(e.key==='Tab' && trip&&!root.classList.contains('rest'))reset();
