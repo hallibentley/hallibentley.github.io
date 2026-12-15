@@ -57,7 +57,7 @@ html:root.exposed body {
 .terrain {position:absolute;left:0;width:100%}
 .terrain i {position:absolute;height:100%;background-image:url(assets/turnout.png);background-size:inherit;background-position:inherit}
 .terrain i:nth-child(even){transform:scaleX(-1)}
-.terrain:first-child i {mask-image:linear-gradient(transparent,#000 30%)}
+.terrain i {mask-image:linear-gradient(transparent,#000 1.6%)}
 .wind-sheet {position:fixed;left:0;top:0;pointer-events:none;z-index:6}
 .bus:has(.pennant) img {
   clip-path:polygon(0 0,var(--fly) 0,var(--fly) var(--hem),var(--hoist) var(--hem),var(--hoist) 0,100% 0,100% 100%,0 100%);
@@ -66,9 +66,8 @@ html:root.exposed body {
 .door {
   position:absolute;left:73%;width:7.6%;top:38.8%;height:46.6%;
   overflow:hidden;border-radius:8% 8% 0 0;
-  background:
-    linear-gradient(transparent 76%,#261c17 76% 80%,#af8150 80% 81%,#241b17 81% 89%,#bd8d53 89% 90%,#30221a 90% 98%,#ceaa78 98%),
-    linear-gradient(90deg,#150f0a33 34%,transparent 35% 58%,#100a0570 59%), radial-gradient(ellipse 50% 35% at 23% 22%,#edb875,#8b522b 54%,transparent),linear-gradient(160deg,#55341e,#211710 59%,#422919);
+  background:#181512 url(assets/stepwell.png) 50% 50% / cover;
+  box-shadow:inset 0 0 9px 3px #160f0cb0;
 }
 .door i {
   position:absolute;inset:0 50% 0 0;transform-origin:left;
@@ -98,13 +97,13 @@ html:root #invitation cite {
   background:none;border:none;padding:0;appearance:none;transform:translateX(-50%);
   min-width:52px;min-height:52px;
 }
-.choices a {left:50%;width:var(--coach);bottom:calc(100% - var(--ground));height:calc(var(--coach)*.46)}
-.choices button {left:var(--paper-x);width:max(102px,calc(1.16 * var(--reach)));top:var(--paper-y);transform:translate(-50%,-50%);height:max(54px,calc(.8 * var(--reach)))}
+.choices .board {left:50%;width:var(--coach);bottom:calc(100% - var(--ground));height:calc(var(--coach)*.46)}
+.choices .leave {left:var(--paper-x);width:max(102px,calc(1.16 * var(--reach)));top:var(--paper-y);transform:translate(-50%,-50%);height:max(54px,calc(.8 * var(--reach)))}
 .choices :focus-visible {outline:2px dashed #152d40;outline-offset:3px}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
   .door,.wind-sheet {transition:filter .38s}
-  html:has(.choices a:hover) .door {filter:brightness(1.18)}
-  html:has(.choices button:hover) .wind-sheet {filter:brightness(1.06)}
+  html:has(.choices .board:hover) .door {filter:brightness(1.18)}
+  html:has(.choices .leave:hover) .wind-sheet {filter:brightness(1.06)}
 }
 @media(prefers-reduced-motion:reduce){.door i {animation:none;transform:scaleX(.58)}}
 @media(max-width:760px) and (orientation:portrait){
@@ -119,3 +118,9 @@ html:root #invitation cite {
   html:root #invitation blockquote {max-width:94%}
   #invitation blockquote span {display:block}
 }
+
+.passage {position:fixed;inset:0;z-index:10;width:100%;height:100%;outline:none;touch-action:manipulation}
+html.returning body {z-index:9}
+html.returning body::after {display:none}
+html.returning .road .bus {cursor:pointer}
+html.returning .road .bus::after {display:none}

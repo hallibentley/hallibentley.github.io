@@ -96,17 +96,17 @@ function windSheet(texture,w,center,restY,width,invitation,still){
   document.documentElement.append(paper);
   const c=paper.getContext('2d'),L=span/Math.max(texture.width,texture.height);
   const start=performance.now();
-  let frame,last=0;
+  let frame,last=0,flatten=1,lift=0,atTable=false;
   function draw(now){
     frame=still?0:requestAnimationFrame(draw);
     const t=still?1:Math.min(1,(now-start)/2110);
-    if(t===1&&!still&&now-last<65)return;
+    if(t===1&&!still&&!lift&&now-last<65)return;
     last=now;
     const sec=now/1000,g=air(sec);
     const glide=(1-t)**1.87;
     const cx=x+(w+span*.7-x)*glide;
     const cy=y-span*(.19*glide+.09*Math.sin(Math.PI*t));
-    paper.style.transform='translate('+(cx-span*1.3)+'px,'+(cy-span*1.3)+'px)';
+    paper.style.left=(cx-span*1.3)+'px';paper.style.top=(cy-span*1.3)+'px';
     c.setTransform(dpr,0,0,dpr,paper.width/2,paper.height/2);
     c.clearRect(-span*1.31,-span*1.31,span*2.62,span*2.62);
     const yaw=(tall?-1.03:-.21)+glide*.54+.14*Math.sin(7*t)*(1-t);
@@ -123,18 +123,18 @@ function windSheet(texture,w,center,restY,width,invitation,still){
         const free=Math.max(0,1-t/(.73+.18*px/span+.12*py/span));
         const bend=.085*Math.sin(phase)+.18*(u-.5)*(v-.5)+.09*Math.sin(phase*.55+v*2);
         const lip=(u**6)*(1-v)**4*(.022+.057*g*g*g);
-        const z=span*(free*(.32+bend+.13*px/span)+lip+(.012+.017*air(sec-.5))*(1-u)**5*v**4);
-        row.push({u:i,v:j,x:px+z*.075,y:py*.53-z,px,py,z});
+        const z=flatten*span*(lift*(.12*(.5-px/span)**2+.026*v+.018*Math.sin(4*v))+(atTable?.16:1)*(free*(.32+bend+.13*px/span)+lip+(.012+.017*air(sec-.5))*(1-u)**5*v**4));
+        row.push({u:i,v:j,x:px+z*.075,y:py*(.53+.24*lift)-z,px,py,z});
       }
       grid.push(row);
     }
     const rim=[...grid[0],...grid.slice(1).map(r=>r[12]),...grid[8].slice(0,12).reverse(),...grid.slice(1,8).reverse().map(r=>r[0])];
     const height=grid[4][6].z;
-    c.fillStyle='rgba(44,30,16,'+(.39-.24*glide)+')';
+    c.fillStyle='rgba(44,30,16,'+(.48-.3*glide)*(1-Math.min(1,lift*1.75))+')';
     c.filter='blur('+dpr*(1+height*.23)+'px)';
     c.beginPath();
-    for(const p of rim)c.lineTo(p.px+p.z*.44,p.py*.53+1+p.z*.12);
-    c.closePath();c.fill();c.filter='none';
+    for(const p of rim)c.lineTo(p.px+p.z*.44+span*.004,p.py*.53+span*.012+p.z*.12);
+    c.closePath();if(lift<.58)c.fill();c.filter='none';
     c.beginPath();for(const p of rim)c.lineTo(p.x,p.y);c.closePath();
     c.fillStyle='#eeeae2';c.fill();c.strokeStyle='#967e65';c.lineWidth=.6;c.stroke();
     for(let j=0;j<8;j++)for(let i=0;i<12;i++){
@@ -143,5 +143,17 @@ function windSheet(texture,w,center,restY,width,invitation,still){
     }
   }
   draw(start);
-  return ()=>{cancelAnimationFrame(frame);paper.remove()};
+  const remove=()=>{cancelAnimationFrame(frame);paper.remove()};
+  return Object.assign(remove,{x,y,span,yaw:tall?-1.03:-.21,paper,settle:n=>flatten=n,
+    lift:n=>lift=n,
+    table(tx,ty,size){
+      atTable=true;lift=0;last=0;
+      Object.assign(remove,{x:tx,y:ty,span:size});
+      paper.classList.add('carried');
+      paper.style.translate=(tx-x)+'px '+(ty-y)+'px';
+      paper.style.scale=size/span;
+      paper.style.visibility='visible';
+      if(still)draw(performance.now());
+    }
+  });
 }
