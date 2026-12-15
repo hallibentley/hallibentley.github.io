@@ -101,6 +101,14 @@ function buildCoach(scene,photo){
     scene.add(cloth);outside.push(cloth);
   }
   const map=new THREE.CanvasTexture(skin);map.colorSpace=THREE.SRGBColorSpace;
+  // The parked paint already nearly fills the phone backing store.
+  // Sample its original pixels directly, including the small moving flag.
+  if (matchMedia('(any-pointer: coarse)').matches || innerWidth<761) {
+    for(const texture of [map,flag])if(texture){
+      texture.generateMipmaps=false;
+      texture.minFilter=THREE.LinearFilter;
+    }
+  }
   const front=new THREE.Mesh(new THREE.PlaneGeometry(8.96,4.48),new THREE.MeshBasicMaterial({map,alphaTest:.28}));
   front.position.set((285-438)*k,(275-142.5)*k,1.174);
   scene.add(front);outside.push(front);

@@ -53,6 +53,7 @@
     const w=root.clientWidth,h=innerHeight,height=Math.max(h,root.scrollHeight),scroll=scrollY;
     const texture=printTexture(w,height,scroll);
     const bounds=scene.getBoundingClientRect(), pos=bus.getBoundingClientRect();
+    invitation.classList.remove('pointing');
     const current=trip={viewportWidth:innerWidth,viewportHeight:h,scroll,keyboard,animations:[],hubs:[]};
     for(const [name,value] of Object.entries({
       left:bounds.left,top:bounds.top,'measure-frozen':bounds.width,
@@ -303,7 +304,9 @@
     },()=>{});
   }
   // Safari may skip buttons when full keyboard access is disabled.
+  invitation.addEventListener('pointerdown',()=>invitation.classList.add('pointing'));
   invitation.addEventListener('keydown',e=>{
+    invitation.classList.remove('pointing');
     if(e.altKey||e.ctrlKey||e.metaKey)return;
     const forward=e.key==='Tab' && !e.shiftKey && e.target===board;
     const backward=e.key==='Tab' && e.shiftKey && e.target===leave;

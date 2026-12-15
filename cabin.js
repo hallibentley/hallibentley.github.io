@@ -34,7 +34,9 @@ function saloon(world,w,h,m){
      const u=x+uv.getX(i)*width,v=y+(1-uv.getY(i))*height;
      const ray=sight(u,v);
      let distance=Math.min(-6.36/ray.x,(ray.z>=0?.977:1.04)/Math.max(.0001,Math.abs(ray.z)),(ray.y>=0?.253:1.56)/Math.max(.0001,Math.abs(ray.y)));
-     if(u>571&&u<1010&&v>200&&v<858)distance=Math.min(distance,-2.15/ray.x);
+     // One continuous cabinet plane, including the rail and recorder.
+     // The ceiling and floor clip it in room space, never in image rows.
+     if(u>=568&&u<=1016)distance=Math.min(distance,-2.15/ray.x);
 
      // The shell has rounded haunches. Fit the print inside those curves.
      if(ray.y>0){
@@ -65,7 +67,7 @@ function saloon(world,w,h,m){
      if(p.y>656.-.022*(p.x-660.) && p.x>left && p.x<right)discard;
    `);
  };
- const face=surface(moving,610,285,364,215,8,8);
+ const face=surface(moving,610,285,364,215,46,27);
  face.material.polygonOffset=true;face.material.polygonOffsetFactor=-1;face.material.polygonOffsetUnits=-4;
  // Reuse local stock for edges that were hidden in the original view.
  function stock(x,y,w,h,tint=0xffffff){

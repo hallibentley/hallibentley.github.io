@@ -46,7 +46,7 @@ function enter(context){
   const ramp=(time,a,b)=>glide((time-a)/(b-a));
   const sample=walkingLine(start);
   function pose(t){
-    const [x,y,z,tilt,yaw]=sample(t),align=ramp(t,8050,10570),a=ramp(t,2750,6000);
+    const [x,y,z,tilt,yaw]=sample(t),align=ramp(t,6460,9350),a=ramp(t,2750,6000);
     const stride=ramp(t,2700,4010)*(1-ramp(t,6880,7580));
     const phase=4.92*(start.z-z);
     cam.position.set(x+.013*stride*Math.sin(phase),y-.009*stride*Math.cos(2*phase),z);
@@ -156,10 +156,12 @@ function enter(context){
     const breath=walking*Math.sin(phase);
     const breeze=(1-ramp(t,6800,8210))*air(t/1000);
     const projection=cam.projectionMatrix.elements;
-    const reach=.63+.006*breath;
-    const low=(w<h?.69:.73)+.034*ramp(t,7500,10100);
-    wrist.set(.014+.004*breath,
-       (projection[9]-low)*reach/projection[5]+.0025*walking*Math.sin(2*phase+.32),-reach);
+    const portrait=w<h;
+    const reach=portrait?.82+.016*breath:.63+.006*breath;
+    const low=(portrait?.81:.73)+.034*ramp(t,7500,10100);
+    const side=portrait?(projection[8]+.42)*reach/projection[0]+.012*breath:.014+.004*breath;
+    wrist.set(side,
+       (projection[9]-low)*reach/projection[5]+(portrait?.006:.0025)*walking*Math.sin(2*phase+.32),-reach);
     const path=wrist.applyQuaternion(cam.quaternion).add(cam.position);
     held.setFromEuler(tilt.set(-.68+.009*breath,.09,.019*breeze+.009*breath,'YXZ')).premultiply(cam.quaternion);
     contact.material.opacity=.32*glide((place-.91)/.09);
@@ -192,12 +194,19 @@ function enter(context){
   // Carry the real elevation, leaves and stepwell on the travelling chassis.
   // At rest the projection is already in full viewport coordinates.
   stage.style.cssText='position:absolute;width:'+w+'px;height:'+h+'px;left:'+(-rect.left)+'px;top:'+(-rect.top)+'px;z-index:0;pointer-events:none';
-  bus.insertBefore(stage,bus.firstChild);
-  bus.classList.add('rolling-shell');
+  // Keep the full-size print and moving pennant on their own during
+  // travel. Never shrink the viewport-sized GL surface into a footer link.
+  if (matchMedia('(any-pointer: coarse)').matches || w<761) {
+    stage.style.cssText='position:fixed;inset:0;visibility:hidden;pointer-events:none';
+    if(stage.parentNode!==root)root.append(stage);
+  } else {
+    bus.insertBefore(stage,bus.firstChild);
+    bus.classList.add('rolling-shell');
+  }
   journey.park=()=>{
     page=journey.cleanup;
     page.paper.style.zIndex=11;
-    root.append(stage);
+    if(stage.parentNode!==root)root.append(stage);
     bus.classList.remove('rolling-shell');
     stage.style.cssText='width:'+w+'px;height:'+h+'px';
     bus.style.visibility='hidden';
