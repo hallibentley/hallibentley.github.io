@@ -1,19 +1,12 @@
 function enter(context){
   const {journey,root,bus,turnout}=context;
-  const {w,h,midY,height,restX,restY}=journey.route;
+  const {w,h,midY,height}=journey.route;
   const rect=bus.querySelector('img').getBoundingClientRect();
   const world=new THREE.Scene(),cam=new THREE.PerspectiveCamera(60,w/h,.016,110);
   const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'});
   const stage=journey.stage=renderer.domElement;
-  // Freeze CSS framing once. A physical-pixel backing store stays attached
-  // to the viewport, never inside the animated thumbnail's compositing layer.
-  const gl=renderer.getContext(),limit=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
-  const density=Math.min(devicePixelRatio,limit/w,limit/h,Math.sqrt(8e6/(w*h)));
-  renderer.setDrawingBufferSize(w,h,density);
-  stage.className='passage';
-  stage.setAttribute('aria-hidden','true');
-  Object.assign(stage.style,{width:w+'px',height:h+'px',zIndex:4,pointerEvents:'none'});
-  root.insertBefore(stage,bus);
+  renderer.setPixelRatio(Math.min(3,devicePixelRatio,Math.sqrt(6e6/w/h)));
+  renderer.setSize(w,h);stage.className='passage';
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   renderer.shadowMap.autoUpdate=false;renderer.shadowMap.needsUpdate=true;
   landTexture.needsUpdate=true;
@@ -39,7 +32,7 @@ function enter(context){
   const sw=.41*w/Math.max(w,height),sh=.41*height/Math.max(w,height);
   const grid=new THREE.PlaneGeometry(sw,sh,12,8);
   const sheet=new THREE.Mesh(grid,new THREE.MeshStandardMaterial({map:print,side:THREE.DoubleSide,roughness:.96}));
-  sheet.receiveShadow=true;world.add(sheet);
+  sheet.castShadow=sheet.receiveShadow=true;world.add(sheet);
   const contact=new THREE.Mesh(new THREE.PlaneGeometry(sw+.009,sh+.009),new THREE.MeshBasicMaterial({color:0x241913,transparent:true,opacity:0,depthWrite:false}));
   world.add(contact);
   const pageHome=onTable(w<h?861:897,790);
@@ -47,29 +40,18 @@ function enter(context){
   const planeQ=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,yaw,0,'YXZ'));
   contact.position.copy(pageHome);contact.position.y=1.650;contact.quaternion.copy(planeQ);
   const hand=interruption(context);
-  const gesture=document.createElement('canvas');gesture.width=stage.width;gesture.height=stage.height;
+  const gesture=document.createElement('canvas');gesture.width=w*2;gesture.height=h*2;
   gesture.style.cssText='position:fixed;inset:0;width:'+w+'px;height:'+h+'px;pointer-events:none;z-index:11';
-  root.append(gesture);const gc=gesture.getContext('2d');gc.scale(stage.width/w,stage.height/h);
+  root.append(gesture);const gc=gesture.getContext('2d');gc.scale(2,2);
   const ramp=(time,a,b)=>glide((time-a)/(b-a));
   const sample=walkingLine(start);
-  // The cabin gate is fixed before the first clear view down the aisle.
-  // Use the exact inspection projection for the last steps and paper placement.
-  const cabinLens=new THREE.PerspectiveCamera(60,w/h,.016,110);
-  lensGate(cabinLens,w,h,gate);
-  const settled=10570;let landed=false;
   function pose(t){
-    const [x,y,z,tilt,yaw]=sample(t),align=ramp(t,6460,9350),a=ramp(t,2750,6000);
+    const [x,y,z,tilt,yaw]=sample(t),align=ramp(t,8050,10570),a=ramp(t,2750,6000);
     const stride=ramp(t,2700,4010)*(1-ramp(t,6880,7580));
     const phase=4.92*(start.z-z);
     cam.position.set(x+.013*stride*Math.sin(phase),y-.009*stride*Math.cos(2*phase),z);
     cam.rotation.set(tilt*Math.PI/180,yaw*Math.PI/180,0,'YXZ');
-    if(align===1){
-      cam.fov=cabinLens.fov;
-      cam.projectionMatrix.copy(cabinLens.projectionMatrix);
-      cam.projectionMatrixInverse.copy(cabinLens.projectionMatrixInverse);
-      cam.updateMatrixWorld();return;
-    }
-    cam.fov=fov+(cabinLens.fov-fov)*align;
+    cam.fov=fov+(Math.atan(h/(2*lens*gate[0]))*360/Math.PI-fov)*align;
     cam.updateProjectionMatrix();
     cam.projectionMatrix.elements[8]=2*(gate[1]-768)*gate[0]/w*align;
     cam.projectionMatrix.elements[9]=(principal*2/h-1)*(1-a)+2*(512-gate[2])*gate[0]/h*align;
@@ -122,9 +104,9 @@ function enter(context){
         #include <colorspace_fragment>
       }`
   });
-  const wall=new THREE.Mesh(new THREE.PlaneGeometry(260,220),backing);
+  const wall=new THREE.Mesh(new THREE.PlaneGeometry(150,96),backing);
   wall.position.z=-47;exterior.add(wall);
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(260,47+start.z-.04),backing);
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(150,47+start.z-.04),backing);
   ground.rotation.x=-Math.PI/2;ground.position.z=(start.z-.04-47)/2;exterior.add(ground);
   // The same ground extends beneath the coach. Only the distant surround
   // behind the windows is needed beyond the surveyed turnout.
@@ -199,13 +181,6 @@ function enter(context){
     }
     a.needsUpdate=true;grid.computeVertexNormals();
   }
-  // Oblique surfaces need their full directional detail, especially at the
-  // folding leaves and the two walls. Do not bias mip levels or sharpen.
-  const samples=Math.min(renderer.capabilities.getMaxAnisotropy(),8);
-  for(const tree of [world,exterior])tree.traverse(o=>{
-    for(const mat of [o.material].flat())if(mat?.map)mat.map.anisotropy=samples;
-  });
-  land.anisotropy=samples;
   const screen=o=>o.clone().project(cam);
   journey.spatial={world,cam,draw,renderer,sheet,gate,refresh,pose,screen,planeQ,sw,sh,m};
   journey.dispose=()=>{
@@ -214,43 +189,33 @@ function enter(context){
     exterior.children.forEach(o=>{o.geometry.dispose();o.material.dispose()});land.dispose();shade.dispose();world.environment?.dispose();renderer.dispose();
   };
   let lastFold=-1;
-  // Apply the axle transform to clip coordinates, not the canvas bitmap.
-  // The DOM wheel hubs and contact shadow retain the original travel clock.
-  const clip=new THREE.Matrix4();
-  function followChassis(){
-    const m=new DOMMatrixReadOnly(getComputedStyle(bus).transform);
-    const x=w/2-restX,y=h/2-restY;
-    clip.set(m.a,-m.c*h/w,0,2*((m.a-1)*x+m.c*y+m.e)/w,
-             -m.b*w/h,m.d,0,-2*(m.b*x+(m.d-1)*y+m.f)/h,
-             0,0,1,0,0,0,0,1);
-    cam.projectionMatrix.premultiply(clip);
-    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-  }
+  // Carry the real elevation, leaves and stepwell on the travelling chassis.
+  // At rest the projection is already in full viewport coordinates.
+  stage.style.cssText='position:absolute;width:'+w+'px;height:'+h+'px;left:'+(-rect.left)+'px;top:'+(-rect.top)+'px;z-index:0;pointer-events:none';
+  bus.insertBefore(stage,bus.firstChild);
   bus.classList.add('rolling-shell');
   journey.park=()=>{
     page=journey.cleanup;
     page.paper.style.zIndex=11;
+    root.append(stage);
     bus.classList.remove('rolling-shell');
+    stage.style.cssText='width:'+w+'px;height:'+h+'px';
     bus.style.visibility='hidden';
   };
   return t=>{
-    if(!landed){
-      pose(Math.min(t,settled));
-      if(!page)followChassis();
-      landed=t>=settled;
-    }
+    pose(t);
     // Leaves fold against the jambs, independent of the walker.
     if(flag&&t<6700)flag.needsUpdate=true;
     const rest=journey.opening||0;
     const angle=rest+(1.512-rest)*linkage(t/1490);
     fold(angle);
-    renderer.shadowMap.needsUpdate=lastFold!==angle;lastFold=angle;
+    renderer.shadowMap.needsUpdate=lastFold!==angle||t>=10570;lastFold=angle;
     gc.clearRect(0,0,w,h);
     if(t<2700)hand(gc,t,rect.x,rect.y,rect.width);else {gesture.remove();journey.remark.remove()}
     sheet.visible=t>=2580;
     if(sheet.visible){
       page.paper.style.visibility='hidden';carry(t);
-
+      sheet.castShadow=t>=10570;
     }
     draw();
   };
@@ -272,7 +237,7 @@ function inside(context){
  }
  room.setAttribute('aria-label','Inside Furthur');room.setAttribute('role','group');
  const status=document.createElement('span');status.setAttribute('role','status');room.append(status);
- let mode=0,busy=false,dirty=false,prev=0;
+ let mode=0,busy=false,dirty=true,prev=0;
  const items=[];
  room.addEventListener('keydown',e=>{
    if(e.key!=='Tab')return;

@@ -86,47 +86,31 @@ function buildCoach(scene,photo){
   }
   fittings(scene,part,rod,box,material,pieces);
   // The elevation, aperture and moving leaves share a single UV calibration.
-  // Upload the decoded lossless original once. The elevation, leaf faces and
-  // source for the live flag all use this same pixel coordinate system.
-  const map=new THREE.Texture(coachMaster);
-  map.colorSpace=THREE.SRGBColorSpace;map.needsUpdate=true;
+  const skin=document.createElement('canvas');
+  skin.width=photo.naturalWidth;skin.height=photo.naturalHeight;
+  const ink=skin.getContext('2d');ink.drawImage(photo,0,0);
+  ink.clearRect(416/570*skin.width,110/285*skin.height,44/570*skin.width,141/285*skin.height);
   const clothCanvas=photo.parentNode.querySelector('.pennant');
   let flag;
   if(clothCanvas){
-
+    ink.clearRect(1200,0,142,195);
     flag=new THREE.CanvasTexture(clothCanvas);flag.colorSpace=THREE.SRGBColorSpace;
     const cloth=new THREE.Mesh(new THREE.PlaneGeometry(142*8.96/1774,195*8.96/1774),
       new THREE.MeshBasicMaterial({map:flag,alphaTest:.2}));
     cloth.position.set((1271/1774*570-438)*k,(275-97.5/1774*570)*k,1.174);
     scene.add(cloth);outside.push(cloth);
   }
-  // Cut the two openings in geometry, without a resampled canvas or
-  // transparent mipmap fringe around the jambs.
-  const outline=new THREE.BufferGeometry();
-  const U=[0,1200/1774,416/570,460/570,1],Vt=[0,195/887,110/285,251/285,1];
-  // The flag crosses the left jamb in U only. Include both boundaries.
-  U.splice(3,0,1342/1774);
-  const vertices=[],uvs=[],indices=[];
-  for(const [row,v] of Vt.entries())for(const [col,u] of U.entries()){
-    const n=vertices.length/3;
-    vertices.push(8.96*(u-.5),4.48*(.5-v),0);uvs.push(u,1-v);
-    if(!row||!col||(row===3&&(col===3||col===4))||
-       (clothCanvas&&row===1&&(col===2||col===3)))continue;
-    indices.push(n-7,n-1,n,n-7,n,n-6);
-  }
-  outline.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
-  outline.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
-  outline.setIndex(indices);outline.computeVertexNormals();
-  const front=new THREE.Mesh(outline,new THREE.MeshBasicMaterial({map,alphaTest:.28}));
+  const map=new THREE.CanvasTexture(skin);map.colorSpace=THREE.SRGBColorSpace;
+  const front=new THREE.Mesh(new THREE.PlaneGeometry(8.96,4.48),new THREE.MeshBasicMaterial({map,alphaTest:.28}));
   front.position.set((285-438)*k,(275-142.5)*k,1.174);
   scene.add(front);outside.push(front);
   // Forward folding pair. The jamb pin is fixed, the free edge slides on the header.
   const doors=[];
   for(let i=0;i<2;i++){
-    const geometry=cube.clone(),uv=geometry.attributes.uv;
-    for(let q=0;q<uv.count;q++)uv.setXY(q,(438-i*22+22*uv.getX(q))/570,(34+141*uv.getY(q))/285);
-    const o=part(geometry,rubber,0,(head+foot)/2,0,half,head-foot,.024);
-    o.material=[...Array(4).fill(material(teal)),new THREE.MeshBasicMaterial({map}),material(0x473f37)];
+    const paint=document.createElement("canvas");paint.width=skin.width;paint.height=skin.height;paint.getContext("2d").drawImage(photo,0,0);const tex=new THREE.CanvasTexture(paint);tex.colorSpace=THREE.SRGBColorSpace;
+    tex.repeat.set(22/570,141/285);tex.offset.set((438-i*22)/570,34/285);tex.needsUpdate=true;
+    const o=part(cube,rubber,0,(head+foot)/2,0,half,head-foot,.024);
+    o.material=[...Array(4).fill(material(teal)),new THREE.MeshBasicMaterial({map:tex}),material(0x473f37)];
     doors.push(o);
   }
   const knuckle=new THREE.Group();scene.add(knuckle);
