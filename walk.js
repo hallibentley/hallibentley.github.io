@@ -196,19 +196,22 @@ function enter(context){
   stage.style.cssText='position:absolute;width:'+w+'px;height:'+h+'px;left:'+(-rect.left)+'px;top:'+(-rect.top)+'px;z-index:0;pointer-events:none';
   // Keep the full-size print and moving pennant on their own during
   // travel. Never shrink the viewport-sized GL surface into a footer link.
-  if (matchMedia('(any-pointer: coarse)').matches || w<761) {
+  journey.keepExterior=matchMedia('(any-pointer: coarse)').matches || w<761;
+  if (journey.keepExterior) {
     stage.style.cssText='position:fixed;inset:0;visibility:hidden;pointer-events:none';
     if(stage.parentNode!==root)root.append(stage);
   } else {
     bus.insertBefore(stage,bus.firstChild);
     bus.classList.add('rolling-shell');
   }
-  // Keep the moving print in its existing layer until the visitor walks.
-  // The doorway is the only part of the parked coach that needs WebGL.
+  // Keep the travelling layer untouched, including on Safari when the
+  // bitmap decoder falls back to the original image. Only the aperture
+  // needs to show the moving geometry while the camera is stationary.
   function releasePrint(){
+    stage.style.clipPath='';
+    stage.style.pointerEvents='';
     bus.style.visibility='hidden';
-    stage.style.zIndex=10;
-    journey.print.remove();
+    journey.print?.remove();
     journey.print=null;
     journey.releasePrint=null;
   }
@@ -218,23 +221,18 @@ function enter(context){
     if(stage.parentNode!==root)root.append(stage);
     bus.classList.remove('rolling-shell');
     stage.style.cssText='width:'+w+'px;height:'+h+'px';
-    if(journey.print){
-      // Leave the folding leaves, including their outboard swing, to WebGL.
-      const k=journey.print.width/570;
-      journey.print.getContext('2d').clearRect(415*k,109*k,51*k,144*k);
-      stage.style.zIndex=4;
-      bus.style.pointerEvents='none';
+    if(journey.keepExterior){
+      const k=rect.width/570;
+      const top=rect.top+109*k, left=rect.left+415*k;
+      const bottom=h-rect.top-253*k, right=w-rect.left-466*k;
+      stage.style.clipPath='inset('+[top,right,bottom,left].map(v=>v+'px').join(' ')+')';
+      stage.style.pointerEvents='none';
       journey.releasePrint=releasePrint;
     }else bus.style.visibility='hidden';
   };
   return t=>{
     pose(t);
-    if(journey.releasePrint){
-      // Complete the handoff while the camera is still locked to the
-      // parked projection, before the first step at 2410 ms.
-      if(t>=2410) releasePrint();
-      else if(t>2050) bus.style.opacity=1-ramp(t,2050,2410);
-    }
+    if(journey.releasePrint && t>=2410)releasePrint();
     // Leaves fold against the jambs, independent of the walker.
     if(flag&&t<6700)flag.needsUpdate=true;
     const rest=journey.opening||0;
