@@ -1,3 +1,7 @@
+// The DOM thumbnail has CSS layout dimensions. WebGL texture allocation must
+// instead use the intrinsic dimensions of an unstyled, decoded image.
+const coachMaster=new Image();
+coachMaster.src=document.querySelector(".bus img").src;
 (() => {
   const root = document.documentElement, scene = document.body;
   const bus = document.querySelector('.bus'), invitation = document.querySelector('#invitation');
@@ -228,7 +232,7 @@
     hubs.forEach(hub=>move(hub,hubsTurn));
     move(bus,shade,{pseudoElement:'::after'});
     const camera=move(scene,frames);
-    current.route={w,h,midY,height,restY,finalWidth,center,camera,edgeFrames};
+    current.route={w,h,midY,height,restX,restY,finalWidth,center,camera,edgeFrames};
     cue('travel',camera,{brake,stop,frontAt,rearAt});
     let paint;
     if(!reduced.matches){
@@ -239,12 +243,13 @@
       let prev=0;
       const tick=now=>{
         if(trip!==current)return;
-        if(now-prev>33){paint();if(current.render&&!current.cleanup)current.render(0);prev=now}
+        if(now-prev>33){paint();prev=now}
+        if(current.render&&!current.cleanup)current.render(0);
         current.flagFrame=requestAnimationFrame(tick);
       };
       tick(performance.now());
     }
-    const ready=Promise.all([penReady,...[armImage,deck,roomImage,landImage].map(i=>i.decode())]);
+    const ready=Promise.all([penReady,...[coachMaster,armImage,deck,roomImage,landImage].map(i=>i.decode())]);
     // Measure at the final transform synchronously, before the first paint.
     // Hold the first driving frame until textures and the closed coach are ready.
     const drive=current.animations.slice();
@@ -255,8 +260,8 @@
       paint?.();
       current.render=enter({journey:current,root,scene,invitation,bus,turnout,road,reset,
         texture,reduced:reduced.matches,active:()=>trip===current});
-      current.render(0);
       for(const a of drive)a.currentTime=0;
+      current.render(0);
       // Compile and present the first frame before starting the travel clock.
       requestAnimationFrame(()=>requestAnimationFrame(()=>{
         if(current!==trip)return;
