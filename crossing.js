@@ -300,7 +300,7 @@
       if (trip!==current) return;
       root.classList.add('rest');
       // Keep the final composited frame on mobile, including its live flag.
-      if(!current.print){
+      if(!current.keepExterior){
         bus.style.transform="none";
         travel.cancel();
       }
