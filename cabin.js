@@ -30,18 +30,13 @@ function saloon(world,w,h,m){
  refresh();
  function surface(map,x,y,width,height,cols,rows){
    const g=new THREE.PlaneGeometry(1,1,cols,rows),a=g.attributes.position,uv=g.attributes.uv;
-   // The photograph is a projection from the fixed landing eye. Interpolate
-   // homogeneous coordinates across depth breaks, not screen UVs stretched
-   // linearly over a triangle spanning a wall and the edge of the bookcase.
-   const survey=new THREE.BufferAttribute(new Float32Array(a.count*3),3);
-   g.setAttribute('survey',survey);
    for(let i=0;i<a.count;i++){
      const u=x+uv.getX(i)*width,v=y+(1-uv.getY(i))*height;
      const ray=sight(u,v);
      let distance=Math.min(-6.36/ray.x,(ray.z>=0?.977:1.04)/Math.max(.0001,Math.abs(ray.z)),(ray.y>=0?.253:1.56)/Math.max(.0001,Math.abs(ray.y)));
-     // The cabinet continues to the ceiling. A depth cutoff through the book
-     // spines used to shear the upper shelf as the eye rounded the corner.
-     if(u>571&&u<1010)distance=Math.min(distance,-2.15/ray.x);
+     // One continuous cabinet plane, including the rail and recorder.
+     // The ceiling and floor clip it in room space, never in image rows.
+     if(u>=568&&u<=1016)distance=Math.min(distance,-2.15/ray.x);
 
      // The shell has rounded haunches. Fit the print inside those curves.
      if(ray.y>0){
@@ -54,26 +49,17 @@ function saloon(world,w,h,m){
      }
      const p=eye.clone().addScaledVector(ray,distance);
      a.setXYZ(i,p.x,p.y,p.z);
-     survey.setXYZ(i,uv.getX(i)*distance,uv.getY(i)*distance,distance);
    }
    const mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide}));
-   mesh.material.onBeforeCompile=shader=>{
-     shader.vertexShader='attribute vec3 survey; varying vec3 projected;\n'+
-       shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n projected=survey;');
-     shader.fragmentShader='varying vec3 projected;\n'+shader.fragmentShader
-       .replace('#include <map_fragment>', 'vec2 roomUV=projected.xy/projected.z;\n'+
-         THREE.ShaderChunk.map_fragment.replaceAll('vMapUv','roomUV')+'\n// ROOM_CUT');
-   };
    world.add(mesh);return mesh;
  }
  // The cabinet and upholstery stay in the room. Exclude the tabletop
  // footprint from their texture; the wood belongs to the joinery below.
  const lining=surface(base,0,0,1536,1024,192,128);
- const projectRoom=lining.material.onBeforeCompile;
  lining.material.onBeforeCompile=shader=>{
-   projectRoom(shader);
-   shader.fragmentShader=shader.fragmentShader.replace('// ROOM_CUT',`
-     vec2 p=vec2(roomUV.x*1536.,(1.-roomUV.y)*1024.);
+   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+     #include <map_fragment>
+     vec2 p=vec2(vMapUv.x*1536.,(1.-vMapUv.y)*1024.);
      // Include the original legs and fascia, not just the polished face.
      // Rays through the gaps between the posts now reach the real deck.
      float left=min(652.+.55*(p.y-655.),665.);
@@ -81,7 +67,7 @@ function saloon(world,w,h,m){
      if(p.y>656.-.022*(p.x-660.) && p.x>left && p.x<right)discard;
    `);
  };
- const face=surface(moving,610,285,364,215,8,8);
+ const face=surface(moving,610,285,364,215,46,27);
  face.material.polygonOffset=true;face.material.polygonOffsetFactor=-1;face.material.polygonOffsetUnits=-4;
  // Reuse local stock for edges that were hidden in the original view.
  function stock(x,y,w,h,tint=0xffffff){

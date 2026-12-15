@@ -12,6 +12,7 @@ const viewer = (() => {
         leaving = false;
       });
     };
+    dialog.addEventListener('keydown', () => dialog.classList.remove('pointer-open'));
     dialog.oncancel = e => {e.preventDefault();close()};
     dialog.querySelector('.dismiss').onclick = close;
     // A cord tap can move the roller before the browser dispatches click.
@@ -29,6 +30,7 @@ const viewer = (() => {
         origin = el;
         dialog.classList.remove('leaving');
         scene.prepare?.(el);
+        dialog.classList.toggle('pointer-open', event.detail > 0 || !!event.pointerType);
         dialog.showModal();
         scene.enter();
       };

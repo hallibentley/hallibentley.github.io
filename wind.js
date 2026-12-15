@@ -23,10 +23,10 @@ function cloth(bus,time,speed){
     for(let x=0;x<W;x++){
       const u=Math.max(0,(W-4-x)/W);
       const phase=6.3*t-6*u+gust+1.6*Math.sin(t*.84);
-      const dy=u*(4*(1-rush)+(4+5*gust+2*rush)*Math.sin(phase)+2*Math.cos(10.3*t-8*u));
-      for(let y=40;y<H;y++){
+      const dy=u*(4*(1-rush)+(9+7*gust+2*rush)*Math.sin(phase)+2*Math.cos(10.3*t-8*u));
+      for(let y=0;y<H;y++){
         const sy=y-dy, j=Math.floor(sy),f=sy-j;
-        if(j<0||j>=H-1)continue;
+        if(j<0||j>=H-1){out.data[4*(y*W+x)+3]=0;continue}
         const k=4*(y*W+x),s=4*(j*W+x);
         for(let ch=0;ch<4;ch++)out.data[k+ch]=pixels[s+ch]*(1-f)+pixels[s+4*W+ch]*f;
       }

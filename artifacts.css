@@ -99,7 +99,9 @@ html:root #photo[data-item=wander] img {
     transform-origin:50% 100%;transform:scale(1.16);
   }
 }
+html:root :is(#photo,#atlas,#contact).pointer-open .dismiss:focus {outline:none}
 html:root :is(#photo,#atlas,#contact) .dismiss {
+  -webkit-tap-highlight-color:transparent;
   display:flex;
   justify-content:flex-end;
   align-items:center;

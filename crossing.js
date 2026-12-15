@@ -1,7 +1,3 @@
-// The DOM thumbnail has CSS layout dimensions. WebGL texture allocation must
-// instead use the intrinsic dimensions of an unstyled, decoded image.
-const coachMaster=new Image();
-coachMaster.src=document.querySelector(".bus img").src;
 (() => {
   const root = document.documentElement, scene = document.body;
   const bus = document.querySelector('.bus'), invitation = document.querySelector('#invitation');
@@ -57,6 +53,7 @@ coachMaster.src=document.querySelector(".bus img").src;
     const w=root.clientWidth,h=innerHeight,height=Math.max(h,root.scrollHeight),scroll=scrollY;
     const texture=printTexture(w,height,scroll);
     const bounds=scene.getBoundingClientRect(), pos=bus.getBoundingClientRect();
+    invitation.classList.remove('pointing');
     const current=trip={viewportWidth:innerWidth,viewportHeight:h,scroll,keyboard,animations:[],hubs:[]};
     for(const [name,value] of Object.entries({
       left:bounds.left,top:bounds.top,'measure-frozen':bounds.width,
@@ -232,7 +229,7 @@ coachMaster.src=document.querySelector(".bus img").src;
     hubs.forEach(hub=>move(hub,hubsTurn));
     move(bus,shade,{pseudoElement:'::after'});
     const camera=move(scene,frames);
-    current.route={w,h,midY,height,restX,restY,finalWidth,center,camera,edgeFrames};
+    current.route={w,h,midY,height,restY,finalWidth,center,camera,edgeFrames};
     cue('travel',camera,{brake,stop,frontAt,rearAt});
     let paint;
     if(!reduced.matches){
@@ -243,13 +240,12 @@ coachMaster.src=document.querySelector(".bus img").src;
       let prev=0;
       const tick=now=>{
         if(trip!==current)return;
-        if(now-prev>33){paint();prev=now}
-        if(current.render&&!current.cleanup)current.render(0);
+        if(now-prev>33){paint();if(current.render&&!current.cleanup)current.render(0);prev=now}
         current.flagFrame=requestAnimationFrame(tick);
       };
       tick(performance.now());
     }
-    const ready=Promise.all([penReady,...[coachMaster,armImage,deck,roomImage,landImage].map(i=>i.decode())]);
+    const ready=Promise.all([penReady,...[armImage,deck,roomImage,landImage].map(i=>i.decode())]);
     // Measure at the final transform synchronously, before the first paint.
     // Hold the first driving frame until textures and the closed coach are ready.
     const drive=current.animations.slice();
@@ -260,8 +256,8 @@ coachMaster.src=document.querySelector(".bus img").src;
       paint?.();
       current.render=enter({journey:current,root,scene,invitation,bus,turnout,road,reset,
         texture,reduced:reduced.matches,active:()=>trip===current});
-      for(const a of drive)a.currentTime=0;
       current.render(0);
+      for(const a of drive)a.currentTime=0;
       // Compile and present the first frame before starting the travel clock.
       requestAnimationFrame(()=>requestAnimationFrame(()=>{
         if(current!==trip)return;
@@ -308,7 +304,9 @@ coachMaster.src=document.querySelector(".bus img").src;
     },()=>{});
   }
   // Safari may skip buttons when full keyboard access is disabled.
+  invitation.addEventListener('pointerdown',()=>invitation.classList.add('pointing'));
   invitation.addEventListener('keydown',e=>{
+    invitation.classList.remove('pointing');
     if(e.altKey||e.ctrlKey||e.metaKey)return;
     const forward=e.key==='Tab' && !e.shiftKey && e.target===board;
     const backward=e.key==='Tab' && e.shiftKey && e.target===leave;
