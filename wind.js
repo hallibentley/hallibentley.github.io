@@ -37,11 +37,11 @@ function cloth(bus,time,speed){
 // Paint the current print layout into a texture, including its actual line wraps.
 function printTexture(w,h,scroll){
   const canvas=document.createElement('canvas');
-  const density=Math.min(2,devicePixelRatio,3200/Math.max(w,h));
+  const density=Math.min(3,Math.max(2,devicePixelRatio),4096/Math.max(w,h));
   canvas.width=Math.round(w*density);canvas.height=Math.round(h*density);
   const ctx=canvas.getContext('2d');
   ctx.scale(density,density);
-  ctx.fillStyle='#eeeae2';ctx.fillRect(0,0,w,h);
+  ctx.fillStyle='#f5f5f3';ctx.fillRect(0,0,w,h);
   for(const el of document.querySelectorAll('h1 img:first-child,figure .portrait')){
     const r=el.getBoundingClientRect();
     if(el.naturalWidth)ctx.drawImage(el,r.left,r.top+scroll,r.width,r.height);
@@ -90,13 +90,15 @@ function windSheet(texture,w,center,restY,width,invitation,still){
   invitation.style.setProperty('--paper-x',x+'px');
   invitation.style.setProperty('--paper-y',y+'px');
   invitation.style.setProperty('--reach',span+'px');
-  const dpr=Math.min(3,devicePixelRatio);
+  // Rasterize for the largest carried projection, not the tiny landed sheet.
+  const dpr=Math.min(2200/(2.6*span),Math.max(2,devicePixelRatio)*2.35);
   paper.width=paper.height=Math.ceil(span*2.6*dpr);
   paper.style.width=paper.style.height=span*2.6+'px';
   document.documentElement.append(paper);
   const c=paper.getContext('2d'),L=span/Math.max(texture.width,texture.height);
+  c.imageSmoothingQuality='high';
   const start=performance.now();
-  let frame,last=0,flatten=1,lift=0,atTable=false;
+  let frame,last=0,flatten=1,lift=0,atTable=0,carry=0,inside=0;
   function draw(now){
     frame=still?0:requestAnimationFrame(draw);
     const t=still?1:Math.min(1,(now-start)/2110);
@@ -110,7 +112,8 @@ function windSheet(texture,w,center,restY,width,invitation,still){
     c.setTransform(dpr,0,0,dpr,paper.width/2,paper.height/2);
     c.clearRect(-span*1.31,-span*1.31,span*2.62,span*2.62);
     const yaw=(tall?-1.03:-.21)+glide*.54+.14*Math.sin(7*t)*(1-t);
-    const C=Math.cos(yaw),S=Math.sin(yaw);
+    const turn=yaw+lift*(.095*Math.sin(carry*2.3)-.09);
+    const C=Math.cos(turn),S=Math.sin(turn);
     const grid=[];
     for(let j=0;j<=8;j++){
       const row=[];
@@ -123,12 +126,14 @@ function windSheet(texture,w,center,restY,width,invitation,still){
         const free=Math.max(0,1-t/(.73+.18*px/span+.12*py/span));
         const bend=.085*Math.sin(phase)+.18*(u-.5)*(v-.5)+.09*Math.sin(phase*.55+v*2);
         const lip=(u**6)*(1-v)**4*(.022+.057*g*g*g);
-        const z=flatten*span*(lift*(.12*(.5-px/span)**2+.026*v+.018*Math.sin(4*v))+(atTable?.16:1)*(free*(.32+bend+.13*px/span)+lip+(.012+.017*air(sec-.5))*(1-u)**5*v**4));
-        row.push({u:i,v:j,x:px+z*.075,y:py*(.53+.24*lift)-z,px,py,z});
+        const edge=Math.min(1,lift*(1+.4*px/span));
+        const z=flatten*span*(edge*(.12*(.5-px/span)**2+.026*v+.018*Math.sin(4*v))+(1-.84*atTable)*(free*(.32+bend+.13*px/span)+lip+(.012+.017*air(sec-.5))*(1-u)**5*v**4));
+        const projection=1+lift*.23*py/span;
+        row.push({u:i,v:j,x:px*projection+z*.075,y:py*projection*(.53+.24*lift)-z,px,py,z});
       }
       grid.push(row);
     }
-    const rim=[...grid[0],...grid.slice(1).map(r=>r[12]),...grid[8].slice(0,12).reverse(),...grid.slice(1,8).reverse().map(r=>r[0])];
+    paper.nodes=grid.flat();const rim=[...grid[0],...grid.slice(1).map(r=>r[12]),...grid[8].slice(0,12).reverse(),...grid.slice(1,8).reverse().map(r=>r[0])];
     const height=grid[4][6].z;
     c.fillStyle='rgba(44,30,16,'+(.48-.3*glide)*(1-Math.min(1,lift*1.75))+')';
     c.filter='blur('+dpr*(1+height*.23)+'px)';
@@ -136,16 +141,21 @@ function windSheet(texture,w,center,restY,width,invitation,still){
     for(const p of rim)c.lineTo(p.px+p.z*.44+span*.004,p.py*.53+span*.012+p.z*.12);
     c.closePath();if(lift<.58)c.fill();c.filter='none';
     c.beginPath();for(const p of rim)c.lineTo(p.x,p.y);c.closePath();
+    c.save();c.translate(0,.55);c.strokeStyle='#6a5044';c.lineWidth=.94;c.stroke();c.restore();
     c.fillStyle='#eeeae2';c.fill();c.strokeStyle='#967e65';c.lineWidth=.6;c.stroke();
     for(let j=0;j<8;j++)for(let i=0;i<12;i++){
       const a=grid[j][i],b=grid[j][i+1],d=grid[j+1][i],e=grid[j+1][i+1];
       facet(c,texture,a,b,d);facet(c,texture,e,d,b);
     }
+    if(inside){
+      c.beginPath();for(const p of rim)c.lineTo(p.x,p.y);c.closePath();
+      c.fillStyle='rgba(157,84,25,'+inside*.116+')';c.fill();
+    }
   }
   draw(start);
   const remove=()=>{cancelAnimationFrame(frame);paper.remove()};
-  return Object.assign(remove,{x,y,span,yaw:tall?-1.03:-.21,paper,settle:n=>flatten=n,
-    lift:n=>lift=n,
+  return Object.assign(remove,{freeze:()=>cancelAnimationFrame(frame),texture,x,y,span,yaw:tall?-1.03:-.21,paper,settle:n=>{flatten=n;inside=n},
+    lift:(n,placement,ms)=>{lift=n;atTable=placement;carry=ms/1000;inside=Math.min(1,Math.max(0,(ms-6400)/2200))},
     table(tx,ty,size){
       atTable=true;lift=0;last=0;
       Object.assign(remove,{x:tx,y:ty,span:size});
