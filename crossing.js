@@ -14,9 +14,33 @@
   turnout.setAttribute('aria-hidden','true');
   const board=invitation.querySelector('.board');
   let trip;
+  // Decode from the original bytes independently of Safari's small footer
+  // image cache. Use the same full-resolution pixels for travel and boarding.
+  async function coachPrint(img) {
+    if (!window.createImageBitmap) return;
+    let bitmap;
+    try {
+      const response=await fetch(img.currentSrc || img.src,{cache:'force-cache'});
+      if (!response.ok) return;
+      bitmap=await createImageBitmap(await response.blob());
+      if (bitmap.width!==img.naturalWidth || bitmap.height!==img.naturalHeight) return;
+      const print=document.createElement('canvas');
+      print.width=bitmap.width;print.height=bitmap.height;
+      print.className='coach-print';
+      print.setAttribute('aria-hidden','true');
+      const ctx=print.getContext('2d');
+      if(!ctx)return;
+      ctx.drawImage(bitmap,0,0);
+      return print;
+    } catch {
+      // The already loaded image remains usable offline or on older Safari.
+      return;
+    } finally { bitmap?.close() }
+  }
   function reset() {
     if (!trip) return;
     const {scroll, hubs, keyboard, animations, tripFrame} = trip;
+    trip.print?.remove();
     trip.dispose?.();
     trip.cleanup?.();
     trip.stopMedia?.();
@@ -231,28 +255,36 @@
     const camera=move(scene,frames);
     current.route={w,h,midY,height,restY,finalWidth,center,camera,edgeFrames};
     cue('travel',camera,{brake,stop,frontAt,rearAt});
+    const photo=bus.querySelector('img');
+    const source=small||matchMedia('(any-pointer: coarse)').matches ? coachPrint(photo) : null;
     let paint;
     if(!reduced.matches){
-      paint=cloth(bus,()=>performance.now()/1000,()=>{
+      const makeFlag=art=>cloth(bus,()=>performance.now()/1000,()=>{
         const time=Number(camera.currentTime)||0;
         return Math.min(1,(distance(time+16)-distance(time))/(16*speed));
-      });
+      },art);
+      current.makeFlag=makeFlag;
       let prev=0;
       const tick=now=>{
         if(trip!==current)return;
-        if(now-prev>33){paint();if(current.render&&!current.cleanup)current.render(0);prev=now}
+        if(paint&&now-prev>33){paint();if(current.render&&!current.cleanup)current.render(0);prev=now}
         current.flagFrame=requestAnimationFrame(tick);
       };
       tick(performance.now());
     }
-    const ready=Promise.all([penReady,...[armImage,deck,roomImage,landImage].map(i=>i.decode())]);
+    const ready=Promise.all([source,penReady,...[armImage,deck,roomImage,landImage].map(i=>i.decode())]);
     // Measure at the final transform synchronously, before the first paint.
     // Hold the first driving frame until textures and the closed coach are ready.
     const drive=current.animations.slice();
     for(const a of drive){a.pause();a.currentTime=0}
-    ready.then(()=>{
+    ready.then(([print])=>{
       if(trip!==current)return;
       for(const a of drive)a.currentTime=a.effect.getTiming().duration;
+      if(print){
+        current.print=print;
+        photo.after(print);
+      }
+      paint=current.makeFlag?.(print || photo);
       paint?.();
       current.render=enter({journey:current,root,scene,invitation,bus,turnout,road,reset,
         texture,reduced:reduced.matches,active:()=>trip===current});
@@ -275,6 +307,8 @@
       const arrival=2110;
       const quoteAt=arrival-285;
       current.park();
+      current.print?.remove();
+      current.print=null;
       current.render(0);
       const opening=performance.now();
       let painted=0;

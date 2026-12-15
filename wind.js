@@ -2,7 +2,7 @@
 function air(t) {
   return .65+.16*Math.sin(1.47*t)+.12*Math.sin(3.18*t+.5)+.07*Math.cos(.87*t);
 }
-function cloth(bus,time,speed){
+function cloth(bus,time,speed,source){
   const flag=document.createElement('canvas'),img=bus.querySelector('img');
   // Source pixels. Use the same bounds for the knockout and the fabric.
   const left=1200,right=1342,W=right-left,H=195;
@@ -13,7 +13,7 @@ function cloth(bus,time,speed){
   bus.style.setProperty('--hoist',pc(right,img.naturalWidth));
   bus.style.setProperty('--hem',pc(H,img.naturalHeight));
   const c=flag.getContext('2d',{willReadFrequently:true});
-  c.drawImage(img,left,0,W,H,0,0,W,H);
+  c.drawImage(source || img,left,0,W,H,0,0,W,H);
   const pixels=c.getImageData(0,0,W,H).data, out=c.createImageData(W,H);
   bus.append(flag);
   // Inverse sample every destination pixel. No separate moving strips or
