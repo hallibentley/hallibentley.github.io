@@ -48,6 +48,7 @@ function homeward({journey,scene,bus,road,root,turnout}){
     if(!aligned){
       // The DOM still has its frozen responsive layout and original scroll.
       // Release only the outgoing camera and edge animations.
+      journey.releasePrint?.();
       journey.cleanup();
       for(const a of journey.animations)if(a.effect.target===scene)a.cancel();
       root.classList.add('returning');
