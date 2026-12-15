@@ -54,6 +54,7 @@ canvas.passage {background:transparent}
   transform-origin:var(--axle) 83%;
 }
 .exposed .bus {cursor:default}
+.exposed.rest .bus:has(.coach-print)::after {display:none}
 .rolling-shell :is(img,.pennant) {visibility:hidden}
 .rolling-shell .hub {z-index:1}
 .exposed.rest body {pointer-events:none}

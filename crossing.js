@@ -299,16 +299,16 @@
     camera.finished.then(()=>{
       if (trip!==current) return;
       root.classList.add('rest');
-      // Rest at the same coordinates without a retained transform layer.
-      bus.style.transform="none";
-      travel.cancel();
+      // Keep the final composited frame on mobile, including its live flag.
+      if(!current.print){
+        bus.style.transform="none";
+        travel.cancel();
+      }
       for(const el of [scene.querySelector('header'),scene.querySelector('main'),scene.querySelector('footer')]) el.inert=true;
       current.cleanup=windSheet(texture,w,center,restY,finalWidth,invitation,reduced.matches);
       const arrival=2110;
       const quoteAt=arrival-285;
       current.park();
-      current.print?.remove();
-      current.print=null;
       current.render(0);
       const opening=performance.now();
       let painted=0;

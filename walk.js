@@ -203,16 +203,38 @@ function enter(context){
     bus.insertBefore(stage,bus.firstChild);
     bus.classList.add('rolling-shell');
   }
+  // Keep the moving print in its existing layer until the visitor walks.
+  // The doorway is the only part of the parked coach that needs WebGL.
+  function releasePrint(){
+    bus.style.visibility='hidden';
+    stage.style.zIndex=10;
+    journey.print.remove();
+    journey.print=null;
+    journey.releasePrint=null;
+  }
   journey.park=()=>{
     page=journey.cleanup;
     page.paper.style.zIndex=11;
     if(stage.parentNode!==root)root.append(stage);
     bus.classList.remove('rolling-shell');
     stage.style.cssText='width:'+w+'px;height:'+h+'px';
-    bus.style.visibility='hidden';
+    if(journey.print){
+      // Leave the folding leaves, including their outboard swing, to WebGL.
+      const k=journey.print.width/570;
+      journey.print.getContext('2d').clearRect(415*k,109*k,51*k,144*k);
+      stage.style.zIndex=4;
+      bus.style.pointerEvents='none';
+      journey.releasePrint=releasePrint;
+    }else bus.style.visibility='hidden';
   };
   return t=>{
     pose(t);
+    if(journey.releasePrint){
+      // Complete the handoff while the camera is still locked to the
+      // parked projection, before the first step at 2410 ms.
+      if(t>=2410) releasePrint();
+      else if(t>2050) bus.style.opacity=1-ramp(t,2050,2410);
+    }
     // Leaves fold against the jambs, independent of the walker.
     if(flag&&t<6700)flag.needsUpdate=true;
     const rest=journey.opening||0;
