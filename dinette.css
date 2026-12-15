@@ -8,17 +8,23 @@
 }
 .remark::after {content:'';position:absolute;bottom:-.42em;left:54%;width:.7em;height:.65em;background:#f7f6ef;clip-path:polygon(0 0,100% 0,26% 100%)}
 .dinette {
-  position:fixed;z-index:11; background:url(assets/dinette.jpg) center/100% 100%;
+  position:fixed;z-index:11; background:url(assets/dinette.jpg?v=threshold1) center/100% 100%;
 }
-.glass {position:absolute;left:37.7%;top:25.9%;width:19.9%;height:24%;border-radius:13% / 20%;overflow:hidden}
-.glass :is(iframe,video,button) {width:100%;height:100%;border:0;padding:0;background:transparent}
 .table-page {position:absolute;cursor:pointer;background:none;min-width:62px;min-height:52px;border:none;transform:translate(-50%,-50%)}
 .table-page:focus-visible {outline:2px dashed #fff5d9;outline-offset:4px}
 .wind-sheet.carried {z-index:13;pointer-events:none}
 html:has(.table-page:hover) .wind-sheet {filter:brightness(1.06)}
 html:root.exposed.returning body {z-index:15}
-.dinette .glass {left:40.65%;top:22.4%;width:18.15%;height:21.9%;border-radius:16% / 21%}
-.glass button {cursor:pointer;transition:background-color .55s ease-out}
-.glass button[aria-pressed=true] {background-color:#adc4bd42;box-shadow:inset 0 0 2em #221c1e88}
-.glass:focus-within {outline:2px dashed #fff5d9;outline-offset:3px}
-@media(prefers-reduced-motion:reduce){.glass button {transition:none}}
+.dinette button:not(.table-page),.transport input {appearance:none;position:absolute;cursor:pointer;background:transparent;color:transparent;border:0;padding:0;margin:0;touch-action:manipulation}
+.transport input {left:72%;top:52%;width:22%;height:17%;opacity:.001}
+.dinette button:focus-visible {outline:2px dashed ivory;outline-offset:-3px}
+.transport input:focus-visible {opacity:1;outline:2px dashed ivory;outline-offset:-2px}
+.transport input:focus-visible::-webkit-slider-thumb {appearance:none;width:1px;height:1px}
+.hit {pointer-events:auto;cursor:pointer;position:absolute;transform:translate(-50%,-50%);border:none;background:none;padding:0;}
+.hit:focus-visible {outline:2px dashed white}
+.room-controls{position:fixed;inset:0;z-index:14;pointer-events:none;overflow:hidden}
+.room-controls .hit{touch-action:manipulation}
+.room-controls .step-back{cursor:zoom-out}
+.room-controls input.hit{opacity:.001;appearance:auto}
+.room-controls input.hit:focus-visible{opacity:1;accent-color:#78431c}
+.room-controls [role=status]{position:absolute;bottom:6%;width:100%;text-align:center;color:ivory}

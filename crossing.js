@@ -12,18 +12,16 @@
   const turnout=document.createElement('div');
   turnout.className='turnout';
   turnout.setAttribute('aria-hidden','true');
-  const door=document.createElement('span');
-  door.className='door';
-  door.setAttribute('aria-hidden','true');
-  door.innerHTML='<i></i><i></i>';
   const board=invitation.querySelector('.board');
   let trip;
   function reset() {
     if (!trip) return;
-    const {scroll, hubs, keyboard, animations} = trip;
+    const {scroll, hubs, keyboard, animations, tripFrame} = trip;
+    trip.dispose?.();
     trip.cleanup?.();
     trip.stopMedia?.();
     trip.room?.remove();
+
     trip.remark?.remove();
     trip.stage?.remove();
     trip.footerBus?.remove();
@@ -36,9 +34,9 @@
     if (invitation.matches(':popover-open')) invitation.hidePopover();
     animations.forEach(a=>a.cancel());
     hubs.forEach(h=>h.remove());
-    door.remove();
-    door.style.removeProperty("visibility");
+    cancelAnimationFrame(tripFrame);
     turnout.remove();
+    bus.classList.remove('rolling-shell');
     road.append(bus);
     bus.removeAttribute("style");
     root.classList.remove('exposed','rest');
@@ -106,7 +104,7 @@
     // Keep the ridge and all distant tree crowns with their roots.
     // The near plate starts on bare grass just above the fence posts.
     const lane=surface(.511,1,tileWidth);
-    lane.style.maskImage='linear-gradient(transparent,black 1.25%)';
+    // Blend on each tile. Masking the translated parent clips the trailing tiles.
     turnout.replaceChildren(lane);
     root.prepend(turnout);
     // Distances in sheet pixels. The two contact patches straddle the edge
@@ -232,19 +230,39 @@
     const camera=move(scene,frames);
     current.route={w,h,midY,height,restY,finalWidth,center,camera,edgeFrames};
     cue('travel',camera,{brake,stop,frontAt,rearAt});
+    let paint;
     if(!reduced.matches){
-      const paint=cloth(bus,()=>performance.now()/1000,()=>{
+      paint=cloth(bus,()=>performance.now()/1000,()=>{
         const time=Number(camera.currentTime)||0;
         return Math.min(1,(distance(time+16)-distance(time))/(16*speed));
       });
       let prev=0;
       const tick=now=>{
         if(trip!==current)return;
-        if(now-prev>33){paint();prev=now}
+        if(now-prev>33){paint();if(current.render&&!current.cleanup)current.render(0);prev=now}
         current.flagFrame=requestAnimationFrame(tick);
       };
       tick(performance.now());
     }
+    const ready=Promise.all([penReady,...[armImage,deck,roomImage,landImage].map(i=>i.decode())]);
+    // Measure at the final transform synchronously, before the first paint.
+    // Hold the first driving frame until textures and the closed coach are ready.
+    const drive=current.animations.slice();
+    for(const a of drive){a.pause();a.currentTime=0}
+    ready.then(()=>{
+      if(trip!==current)return;
+      for(const a of drive)a.currentTime=a.effect.getTiming().duration;
+      paint?.();
+      current.render=enter({journey:current,root,scene,invitation,bus,turnout,road,reset,
+        texture,reduced:reduced.matches,active:()=>trip===current});
+      current.render(0);
+      for(const a of drive)a.currentTime=0;
+      // Compile and present the first frame before starting the travel clock.
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        if(current!==trip)return;
+        for(const a of drive)a.play();
+      }));
+    },()=>{if(trip===current)reset()});
     camera.finished.then(()=>{
       if (trip!==current) return;
       root.classList.add('rest');
@@ -255,7 +273,20 @@
       current.cleanup=windSheet(texture,w,center,restY,finalWidth,invitation,reduced.matches);
       const arrival=2110;
       const quoteAt=arrival-285;
-      bus.append(door);
+      current.park();
+      current.render(0);
+      const opening=performance.now();
+      let painted=0;
+      function parked(now){
+        if(current!==trip||current.busy)return;
+        if(now-opening<1140||now-painted>=33){
+          current.opening=.952*linkage((now-opening)/1140);
+          current.render(0);painted=now;
+        }
+        current.tripFrame=requestAnimationFrame(parked);
+      }
+      if(reduced.matches){current.opening=.952;current.render(0)}
+      else current.tripFrame=requestAnimationFrame(parked);
       cue("idle",camera);
       invitation.inert=!reduced.matches;
       invitation.showPopover();
@@ -286,7 +317,7 @@
     const journey=trip;
     trip.busy=true;
     invitation.inert=true;
-    runPassage({journey,boarding,root,scene,invitation,bus,turnout,door,road,reset,
+    runPassage({journey,boarding,root,scene,invitation,bus,turnout,road,reset,
       reduced:reduced.matches,active:()=>trip===journey});
   }
   board.onclick=()=>choose(true);
@@ -295,7 +326,7 @@
   bus.onpointermove=e=>{if(e.pointerType==='mouse')depart(false)};
   document.addEventListener('keydown',e=>{
     if(e.ctrlKey||e.altKey||e.metaKey||document.querySelector('dialog[open]'))return;
-    if(e.key==='Escape'){reset();return}
+    if(e.key==='Escape'){if(!trip?.collapse?.())reset();return}
     if(e.key.toLowerCase()==='r'){reset();bus.scrollIntoView({block:'nearest'});depart(true,true)}
     if(e.code==='Space' && e.target===bus){e.preventDefault();depart(true,true)}
     if(e.key==='Tab' && trip&&!root.classList.contains('rest'))reset();

@@ -32,7 +32,10 @@ html:root.exposed body {
   filter:blur(1.6px);
 }
 .exposed .road {overflow:visible}
+.bus { -webkit-tap-highlight-color:transparent }
+.bus:focus-visible {outline:2px solid #286f9b;outline-offset:4px}
 .exposed .bus {transform-origin:55.95% 96%;outline:none}
+canvas.passage {background:transparent}
 .exposed .bus img {position:relative}
 .exposed .bus::after {
   content:"";position:absolute;left:1%;right:-2%;bottom:-5.4%;height:14%;
@@ -51,6 +54,8 @@ html:root.exposed body {
   transform-origin:var(--axle) 83%;
 }
 .exposed .bus {cursor:default}
+.rolling-shell :is(img,.pennant) {visibility:hidden}
+.rolling-shell .hub {z-index:1}
 .exposed.rest body {pointer-events:none}
 .exposed .bus::after {bottom:1.1%;height:11.5%;left:0;right:0}
 .turnout {position:fixed;left:0;top:0;z-index:1;overflow:hidden;pointer-events:none;background:url(assets/turnout.png) center/100% 100%}
@@ -63,20 +68,6 @@ html:root.exposed body {
   clip-path:polygon(0 0,var(--fly) 0,var(--fly) var(--hem),var(--hoist) var(--hem),var(--hoist) 0,100% 0,100% 100%,0 100%);
 }
 .pennant {position:absolute;left:var(--fly);top:0;width:calc(var(--hoist) - var(--fly));height:var(--hem);pointer-events:none}
-.door {
-  position:absolute;left:73%;width:7.6%;top:38.8%;height:46.6%;
-  overflow:hidden;border-radius:8% 8% 0 0;
-  background:#181512 url(assets/stepwell.png) 50% 50% / cover;
-  box-shadow:inset 0 0 9px 3px #160f0cb0;
-}
-.door i {
-  position:absolute;inset:0 50% 0 0;transform-origin:left;
-  background:url(assets/furthur.webp) 75.884% 72.66% / 2631.58% 214.59%;
-  box-shadow:inset -1px 0 #261b11;
-  animation:open-door .86s .12s cubic-bezier(.44,0,.18,1) both;
-}
-.door i+i {inset:0 0 0 50%;transform-origin:right;background-position:79.834% 72.66%;animation-delay:.17s}
-@keyframes open-door {from{transform:scaleX(1)}to{transform:scaleX(.58)}}
 #invitation {
   pointer-events:none;position:fixed;inset:0;width:100%;height:100%;
   margin:0;padding:0;border:0;overflow:visible;
@@ -101,11 +92,11 @@ html:root #invitation cite {
 .choices .leave {left:var(--paper-x);width:max(102px,calc(1.16 * var(--reach)));top:var(--paper-y);transform:translate(-50%,-50%);height:max(54px,calc(.8 * var(--reach)))}
 .choices :focus-visible {outline:2px dashed #152d40;outline-offset:3px}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
-  .door,.wind-sheet {transition:filter .38s}
-  html:has(.choices .board:hover) .door {filter:brightness(1.18)}
+  .wind-sheet {transition:filter .38s}
+
   html:has(.choices .leave:hover) .wind-sheet {filter:brightness(1.06)}
 }
-@media(prefers-reduced-motion:reduce){.door i {animation:none;transform:scaleX(.58)}}
+@media(prefers-reduced-motion:reduce){}
 @media(max-width:760px) and (orientation:portrait){
   html:root #invitation blockquote {top:max(8%,calc(env(safe-area-inset-top) + 10px));font-size:clamp(20px,5.65vw,26px);max-width:11em}
   html:root #invitation cite {margin-top:1em;font-size:11px}
