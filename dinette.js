@@ -74,8 +74,7 @@ function installScreen(room,journey){
 
 function inside(context){
   const {journey,root,reduced,active}=context;
-  const {w,h}=journey.route;
-  const {W,H,left,top,size,x,y}=layoutRoom(w,h);
+  const {W,H,left,top,size,x,y}=journey.framing;
   const room=journey.room=document.createElement('section');
   room.className='dinette';
   room.setAttribute('aria-label','Inside Furthur');
@@ -89,7 +88,9 @@ function inside(context){
   back.setAttribute('aria-label','Return to the homepage through the paper');
   back.style.cssText=`left:${x-left}px;top:${y-top}px;width:${size*1.12}px;height:${size*.63}px`;
   room.append(back);
-  journey.stage.remove();
+  // Leave the camera surface in place. Only the hit areas become live.
+  journey.stage.style.pointerEvents='none';
+  room.style.background='none';
   journey.remark.remove();
   cancelAnimationFrame(journey.flagFrame);
   // Keep the hidden landing scene out of the tab order.

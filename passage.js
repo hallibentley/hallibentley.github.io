@@ -78,6 +78,7 @@ function homeward({journey,scene,bus,road,root,turnout}){
         journey.hubs.forEach(h=>h.remove());
         bus.querySelector('.door')?.remove();
         road.append(bus);
+        journey.stage?.remove();
         journey.room?.remove();
         turnout.remove();
         root.classList.remove('exposed','rest','returning');
@@ -96,7 +97,7 @@ function homeward({journey,scene,bus,road,root,turnout}){
     // Carry the vehicle and turnout out of view around the same physical pivot.
     const s=1+(mag-1)*.83;
     if(journey.room){
-      const room=journey.room;
+      const room=journey.stage;
       room.style.transformOrigin=(x-room.offsetLeft)+'px '+(y-room.offsetTop)+'px';
       room.style.transform=`translate(${cx-x}px,${cy-y}px) scale(${s})`;
       return;
@@ -110,26 +111,34 @@ function homeward({journey,scene,bus,road,root,turnout}){
 }
 
 function enter({journey,root,bus,turnout,door,reset}){
-  const {w,h,finalWidth:width}=journey.route;
+  const {w,h:parkedHeight}=journey.route;
   const img=bus.querySelector('img'),r=door.getBoundingClientRect();
   const stage=journey.stage=document.createElement('canvas');
   stage.className='passage';
+  // CSS percentages on a fixed canvas track Safari chrome. Its backing
+  // buffer, parked bus and the print mesh all use the frozen route instead.
+  stage.style.width=w+'px';
+  // Reserve the bottom area Safari can uncover as its toolbar retracts.
+  // The parked coordinates are absolute CSS pixels and never rescale.
+  stage.style.height='100lvh';
+  root.append(stage);
+  const h=Math.max(parkedHeight,innerHeight,stage.offsetHeight);
+  stage.style.height=h+'px';
   stage.setAttribute('aria-hidden','true');
   const point=interruption({journey,root});
-  const room=layoutRoom(w,h);
+  const room=journey.framing=layoutRoom(w,h);
   const density=Math.min(devicePixelRatio,3,Math.sqrt(8e6/(w*h)));
   stage.width=Math.round(w*density);stage.height=Math.round(h*density);
   const c=stage.getContext('2d');
   c.scale(stage.width/w,stage.height/h);
   c.imageSmoothingQuality='high';
-  root.append(stage);
   const px=r.left+r.width/2,py=r.top+r.height*.5;
   const portrait=h>w;
   const endWidth=Math.max(w*1.13,h*.74);
   const limit=endWidth/r.width;
   const paper=journey.cleanup.paper;
   const pic=paper.getBoundingClientRect();
-  const busRect=bus.getBoundingClientRect();
+  const busRect=img.getBoundingClientRect();
   const horizon=turnout.offsetHeight*.60;
   const sourceW=img.naturalWidth,sourceH=img.naturalHeight;
   // Inner panels are sampled directly from the original door. Project their
@@ -142,7 +151,7 @@ function enter({journey,root,bus,turnout,door,reset}){
     const lean=glide(elapsed/1300);
     const look=glide((elapsed-1750)/1300)*(1-glide((elapsed-3250)/1300));
     const take=settle((elapsed-2780)/850);
-    const startZoom=1+lean*.21+.49*look;
+    const startZoom=1+lean*.21+.32*glide((elapsed-1750)/1500);
     const z=startZoom**(1-approach)*limit**approach;
     const x=px+(w*.5-px)*aim+look*(px-journey.cleanup.x)*.77;
     const y=py+(h*.50-py)*aim+Math.sin(approach*Math.PI)*h*.055-look*h*.205;
@@ -151,7 +160,7 @@ function enter({journey,root,bus,turnout,door,reset}){
     if(!journey.arrived)c.clearRect(0,0,w,h);
     // The aperture clips the deeper room. Its apparent width increases
     // more slowly than the nearer frame as the eye reaches the threshold.
-    if(elapsed<80)return;
+    if(z<=1.00001)return;
     door.style.visibility='hidden';
     const near=Math.min(z,6);
     turnout.style.scale=near;
@@ -173,10 +182,10 @@ function enter({journey,root,bus,turnout,door,reset}){
     paper.style.scale=z*(1+take*.85)*(1-grip)+grip*heldScale;
     if(elapsed>8350 && journey.arrived)return;
     // Sample the source at display density rather than scaling a cached layer.
-    if(z>1.002||aim>.001){
+    {
       bus.style.visibility='hidden';
       const ox=x+(busRect.x-px)*z,oy=y+(busRect.y-py)*z;
-      const bw=width*z,bh=busRect.height*z;
+      const bw=busRect.width*z,bh=busRect.height*z;
       c.save();
       c.translate(ox+bw*.5,oy+bh*.964);
       c.scale(bw*.51,bh*.058);
