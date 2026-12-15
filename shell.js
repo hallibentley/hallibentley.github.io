@@ -88,7 +88,8 @@ function buildCoach(scene,photo){
   // The elevation, aperture and moving leaves share a single UV calibration.
   const skin=document.createElement('canvas');
   skin.width=photo.naturalWidth;skin.height=photo.naturalHeight;
-  const ink=skin.getContext('2d');ink.drawImage(photo,0,0);
+  const original=photo.parentNode.querySelector('.coach-print') || photo;
+  const ink=skin.getContext('2d');ink.drawImage(original,0,0);
   ink.clearRect(416/570*skin.width,110/285*skin.height,44/570*skin.width,141/285*skin.height);
   const clothCanvas=photo.parentNode.querySelector('.pennant');
   let flag;
@@ -115,7 +116,7 @@ function buildCoach(scene,photo){
   // Forward folding pair. The jamb pin is fixed, the free edge slides on the header.
   const doors=[];
   for(let i=0;i<2;i++){
-    const paint=document.createElement("canvas");paint.width=skin.width;paint.height=skin.height;paint.getContext("2d").drawImage(photo,0,0);const tex=new THREE.CanvasTexture(paint);tex.colorSpace=THREE.SRGBColorSpace;
+    const paint=document.createElement("canvas");paint.width=skin.width;paint.height=skin.height;paint.getContext("2d").drawImage(original,0,0);const tex=new THREE.CanvasTexture(paint);tex.colorSpace=THREE.SRGBColorSpace;
     tex.repeat.set(22/570,141/285);tex.offset.set((438-i*22)/570,34/285);tex.needsUpdate=true;
     const o=part(cube,rubber,0,(head+foot)/2,0,half,head-foot,.024);
     o.material=[...Array(4).fill(material(teal)),new THREE.MeshBasicMaterial({map:tex}),material(0x473f37)];

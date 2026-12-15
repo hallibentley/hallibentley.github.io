@@ -64,7 +64,9 @@ canvas.passage {background:transparent}
 .terrain i:nth-child(even){transform:scaleX(-1)}
 .terrain i {mask-image:linear-gradient(transparent,#000 1.6%)}
 .wind-sheet {position:fixed;left:0;top:0;pointer-events:none;z-index:6}
-.bus:has(.pennant) img {
+.bus:has(.coach-print) img {visibility:hidden}
+.bus .coach-print {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.bus:has(.pennant) :is(img,.coach-print) {
   clip-path:polygon(0 0,var(--fly) 0,var(--fly) var(--hem),var(--hoist) var(--hem),var(--hoist) 0,100% 0,100% 100%,0 100%);
 }
 .pennant {position:absolute;left:var(--fly);top:0;width:calc(var(--hoist) - var(--fly));height:var(--hem);pointer-events:none}
