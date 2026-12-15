@@ -18,13 +18,11 @@ function saloon(world,w,h,m){
  const gate=[scale,Math.min(813,1536-w/(2*scale)-2),Math.max(512,Math.min(568,1022-h/(2*scale)))];
  const base=new THREE.Texture(roomImage);base.colorSpace=THREE.SRGBColorSpace;base.needsUpdate=true;
  const patch=document.createElement('canvas');patch.width=1456;patch.height=860;
- const rack=document.createElement('canvas');rack.width=1254;rack.height=1740;
- const d=rack.getContext('2d'),ctx=patch.getContext('2d');
+ const ctx=patch.getContext('2d');
  const moving=new THREE.CanvasTexture(patch);moving.colorSpace=THREE.SRGBColorSpace;
  function refresh(){
-   drawDeck(d,m);
    ctx.save();ctx.scale(4,4);ctx.translate(-610,-285);
-   ctx.drawImage(roomImage,0,0);paintShelf(ctx,rack,m,1);ctx.restore();
+   ctx.drawImage(roomImage,0,0);paintShelf(ctx,m);ctx.restore();
    moving.needsUpdate=true;
  }
  refresh();
@@ -37,6 +35,12 @@ function saloon(world,w,h,m){
      // Continue the recorder bulkhead to its physical intersection with
      // the window wall. A fixed UV cutoff here stretched a single column
      // across the gap behind the shelves when viewed from the entrance.
+     // Keep the projected upholstery just in front of the rebuilt curb bench.
+     if(ray.z>0 && ray.y<0){
+       const seat=Math.max(.46/ray.z,1.109/-ray.y);
+       const back=Math.max(.88/ray.z,.647/-ray.y);
+       distance=Math.min(distance,seat,back);
+     }
      if(u>=568)distance=Math.min(distance,-2.15/ray.x);
 
      // The shell has rounded haunches. Fit the print inside those curves.
@@ -57,10 +61,14 @@ function saloon(world,w,h,m){
  // The cabinet and upholstery stay in the room. Exclude the tabletop
  // footprint from their texture; the wood belongs to the joinery below.
  const lining=surface(base,0,0,1536,1024,192,128);
+ lining.material.transparent=true;
+ lining.renderOrder=-2;
  lining.material.onBeforeCompile=shader=>{
    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
      #include <map_fragment>
      vec2 p=vec2(vMapUv.x*1536.,(1.-vMapUv.y)*1024.);
+     vec2 rim=min(p,vec2(1536.,1024.)-p);
+     diffuseColor.a*=smoothstep(0.,48.,rim.x)*smoothstep(0.,p.y>512.?138.:47.,rim.y);
      // Include the original legs and fascia, not just the polished face.
      // Rays through the gaps between the posts now reach the real deck.
      float left=min(652.+.55*(p.y-655.),665.);
@@ -125,10 +133,7 @@ function saloon(world,w,h,m){
  }
  const middle=corners.reduce((sum,p)=>sum.add(p),V()).multiplyScalar(.25);
  const posts=corners.map(p=>p.clone().lerp(middle,.125));
- // Continue the worn aisle under the table, including the shadow of the apron.
- const deckStock=stock(405,681,182,333,0x806552);
- const deck=new THREE.Mesh(new THREE.PlaneGeometry(1.79,1.547),deckStock);
- deck.position.set(-1.977,.919,-.31);deck.rotation.x=-Math.PI/2;world.add(deck);
+ // The continuous floorboards in the shell run under all four legs.
  const oakSide=stock(866,972,240,49,0xb99175);
  const oakEnd=stock(676,765,21,200,0xae8e75);
  posts.forEach((p,i)=>{
@@ -154,23 +159,11 @@ function saloon(world,w,h,m){
    pos.setXYZ(i,edge*(1-u)-.735*u,Y,Z);
  }
  drape.computeVertexNormals();
- const cloth=document.createElement('canvas');cloth.width=384;cloth.height=1536;
- const fabric=cloth.getContext('2d');
- fabric.fillStyle='#743d2d';fabric.fillRect(0,0,384,1536);
- fabric.rotate(-.075);
- for(let axis=0;axis<2;axis++){
-   fabric.globalAlpha=.58;
-   for(let i=-1700;i<1700;i+=115){
-     for(const [j,width,colour] of [[0,46,'#16262a'],[47,6,'#ac7647'],[62,9,'#321611'],[75,2,'#cdb48e'],[87,23,'#833420'],[99,3,'#e7ab63']]){
-       fabric.fillStyle=colour;fabric.fillRect(i+j,-1800,width,3600);
-     }
-   }
-   fabric.rotate(Math.PI/2);
- }
- fabric.resetTransform();fabric.globalAlpha=.18;fabric.fillStyle='#efe0b0';
- for(let j=0;j<1536;j+=3)fabric.fillRect(0,j,384,1);
- const checks=new THREE.MeshStandardMaterial({map:new THREE.CanvasTexture(cloth),roughness:1,side:THREE.DoubleSide});
- checks.map.colorSpace=THREE.SRGBColorSpace;
+ // Continue the driver's wool curtain around the partition. Reserve
+ // the uninterrupted strip above the tabletop and inside the walnut post.
+ const weave=world.userData.scans.driverMap.value.clone();
+ weave.repeat.set(.218,.50);weave.offset.set(.03,.341);weave.needsUpdate=true;
+ const checks=new THREE.MeshStandardMaterial({map:weave,roughness:1,side:THREE.DoubleSide});
  const curtain=new THREE.Mesh(drape,checks);curtain.receiveShadow=true;world.add(curtain);
  board(-.727,1.855,-.986,.052,1.79,.195,stock(306,394,11,188));
  return {gate,refresh};

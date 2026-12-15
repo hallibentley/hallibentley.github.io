@@ -25,6 +25,14 @@ html:root.exposed.returning body {z-index:15}
 .room-controls{position:fixed;inset:0;z-index:14;pointer-events:none;overflow:hidden}
 .room-controls .hit{touch-action:manipulation}
 .room-controls .step-back{cursor:zoom-out}
-.room-controls input.hit{opacity:.001;appearance:auto}
-.room-controls input.hit:focus-visible{opacity:1;accent-color:#78431c}
 .room-controls [role=status]{position:absolute;bottom:6%;width:100%;text-align:center;color:ivory}
+.room-controls input.hit{appearance:none;opacity:1;touch-action:none;cursor:grab;border-radius:50%;background:transparent}
+.room-controls input.hit::-webkit-slider-thumb{appearance:none;background:transparent;border:0}
+.room-controls input.hit::-moz-range-thumb{background:transparent;border:0}
+.room-controls input.hit:active{cursor:grabbing}
+.room-controls .step-back:focus-visible{outline-offset:-5px}
+.room-controls.looking{pointer-events:auto;cursor:grab;user-select:none;-webkit-user-select:none}
+.room-controls.looking,.room-controls.looking .hit{touch-action:none}
+.room-controls.looking:active{cursor:grabbing}
+
+.room-controls .tape-credit{pointer-events:auto;position:absolute;bottom:max(2px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:1;color:ivory;text-shadow:0 1px 3px #120900,0 0 4px #120900;font:italic 13px Georgia,serif;white-space:nowrap;padding:6px 0;text-underline-offset:3px}

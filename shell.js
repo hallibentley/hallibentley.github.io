@@ -84,6 +84,7 @@ function buildCoach(scene,photo){
     for(const z of [-1.109,1.109])box(teal,x,2.07,z,.1,.96,.105);
     if(back)for(const z of [-.39,.39])box(teal,x+.044,1.75,z,.05,1.67,.056);
   }
+  completeCoach(part,box,rod);
   fittings(scene,part,rod,box,material,pieces);
   // The elevation, aperture and moving leaves share a single UV calibration.
   const skin=document.createElement('canvas');

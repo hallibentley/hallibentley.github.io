@@ -1,70 +1,139 @@
-// Short original plucked-string studies, generated only on first Play.
-// No network or audio context on the homepage or when inspecting the cases.
-function study(ctx,index){
-  const rate=22050,buffer=ctx.createBuffer(2,rate*36,rate);
-  const notes=[[40,47,52,55,59,54,52,47],[38,45,50,54,57,52,54,45],[43,50,55,59,62,64,59,50]][index];
-  for(let side=0;side<2;side++){
-    const out=buffer.getChannelData(side);
-    for(let k=0;k<96;k++){
-      const at=Math.floor((k*.375+side*.013)*rate);
-      const f=440*2**((notes[k%8]+[0,5,0,7][(k>>3)%4]-69)/12);
-      const gain=(k%2===side?.17:.105)*(1+.12*Math.sin(k*2));
-      for(let n=0;n<rate*1.7&&at+n<out.length;n++){
-        const t=n/rate,a=t*Math.PI*2*f;
-        out[at+n]+=gain*Math.min(1,t*150)*Math.exp(-3.5*t)*(Math.sin(a)+.31*Math.sin(2.002*a)+.09*Math.sin(3*a))*Math.min(1,(out.length-at-n)/1400);
-      }
-    }
-  }
-  return buffer;
-}
 class Transport{
   index=0;pos=0;rate=1;volume=.53;meters=[0,0];samples=new Float32Array(1024);
-  get time(){return this.pos+(this.node?(this.ctx.currentTime-this.start)*this.rate:0)}
-  get progress(){return Math.min(1,this.time/(this.buffer?.duration||36))}
+  get duration(){return Number.isFinite(this.media?.duration)?this.media.duration:0}
+  get time(){
+    if(this.state==='playing')return this.media.currentTime;
+    if(!this.motor)return this.pos;
+    return Math.max(0,Math.min(this.duration,this.pos+(this.ctx.currentTime-this.start)*this.rate));
+  }
+  get progress(){return this.duration?unit(this.time/this.duration):0}
   connect(){
     if(this.ctx)return;
     const a=this.ctx=new AudioContext(),gain=this.gain=a.createGain();
     gain.gain.value=this.volume;gain.connect(a.destination);
+    // A single streaming decoder follows the deck even when the camera backs out.
+    const media=this.media=new Audio();
+    media.preload='none';
+    this.source=a.createMediaElementSource(media);
+    this.source.connect(gain);
+    media.onended=()=>{
+      if(this.state!=='playing')return;
+      this.pos=this.duration;this.state='stopped';this.strike();this.until=performance.now()+400;
+    };
+    media.onerror=()=>{if(media.src&&!this.closed){this.halt();this.error?.()}};
     const split=a.createChannelSplitter(2);gain.connect(split);
     this.analysers=this.meters.map((_,i)=>{const m=a.createAnalyser();m.fftSize=1024;split.connect(m,i);return m});
   }
   read(){
+    if(this.motor){
+      this.motor.osc.frequency.setTargetAtTime(163+78*(this.rate<0?this.progress:1-this.progress),this.ctx.currentTime,.09);
+      if(this.time<=0&&this.rate<0||this.time>=this.duration&&this.rate>0){
+        this.halt();this.state='stopped';this.strike();
+      }
+    }
     this.analysers?.forEach((m,i)=>{
       m.getFloatTimeDomainData(this.samples);
       let sum=0;for(const x of this.samples)sum+=x*x;
       const rms=Math.sqrt(sum/this.samples.length);
-      this.meters[i]+=(unit((20*Math.log10(rms+.00001)+47)/31)-this.meters[i])*.32;
+      this.meters[i]+=(unit((20*Math.log10(rms+.00001)+45)/40)-this.meters[i])*.32;
     });
   }
-  async play(){
-    if(this.node){this.stop();return}
-    this.connect();
-    const request=this.pending=new AbortController(),ctx=this.ctx,box=boxes[this.index];
-    await ctx.resume();
-    if(this.pending!==request)return;
-    if(!this.buffer){
-      let buf;
-      if(box.kind!=='study'){
-        const r=await fetch(clearedFile(box),{signal:request.signal});
-        if(!r.ok)throw Error('Tape unavailable');
-        buf=await ctx.decodeAudioData(await r.arrayBuffer());
-      }else buf=study(ctx,this.index);
-      if(this.pending!==request)return;
-      this.buffer=buf;
+  state='stopped';until=0;
+  get moving(){return this.loading||this.state==="playing"||this.motor||performance.now()<this.until||this.meters.some(x=>x>.003)}
+  // Short band-limited impacts, with a second latch strike for the transport.
+  strike(delay=0,strength=.12){
+    const c=this.ctx,t=c.currentTime+delay;
+    if(!this.noise){
+      this.noise=c.createBuffer(1,c.sampleRate,c.sampleRate);
+      const v=this.noise.getChannelData(0);
+      for(let i=0;i<v.length;i++)v[i]=Math.random()*2-1;
     }
-    if(this.pos>=this.buffer.duration)this.pos=0;
-    const node=this.node=ctx.createBufferSource();
-    node.buffer=this.buffer;node.playbackRate.value=this.rate;
-    node.connect(this.gain);this.start=ctx.currentTime;
-    node.onended=()=>{if(this.node===node){this.node=null;this.pos=this.buffer.duration}};
-    node.start(0,this.pos);
+    const src=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();
+    src.buffer=this.noise;f.type='bandpass';f.frequency.value=delay?530:1780;f.Q.value=1.6;
+    g.gain.setValueAtTime(strength,t);g.gain.exponentialRampToValueAtTime(.0001,t+.075);
+    src.connect(f).connect(g).connect(c.destination);src.start(t,Math.random()*.5);src.stop(t+.08);
   }
-  stop(){
-    this.pending?.abort();this.pending=null;this.pos=this.time;
-    if(this.node){this.node.stop();this.node.disconnect();this.node=null}
+  halt(){
+    this.pending?.abort();this.pending=null;
+    this.pos=this.time;
+    this.media?.pause();
+    if(this.motor){
+      const {osc,gain}=this.motor,t=this.ctx.currentTime;
+      osc.frequency.setTargetAtTime(55,t,.045);gain.gain.setTargetAtTime(0,t,.035);osc.stop(t+.2);
+      this.motor=null;
+    }
+    this.rate=1;this.state='paused';this.until=performance.now()+350;
   }
-  load(i){this.stop();this.index=i;this.pos=0;this.buffer=null}
-  seek(n){const playing=this.node;this.stop();this.pos=Math.max(0,Math.min((this.buffer?.duration||36)-.1,this.pos+n));if(playing)this.play()}
-  level(n){this.volume=unit(n);if(this.gain)this.gain.gain.setTargetAtTime(this.volume,this.ctx.currentTime,.018)}
-  close(){this.stop();if(this.ctx&&this.ctx.state!=="closed")this.ctx.close();this.analysers=null;this.ctx=null}
+  select(i){
+    const url=clearedFile(boxes[i]).href;
+    if(this.media.src===url)return;
+    this.media.src=url;
+    this.media.load();
+  }
+  async command(key){
+    if(this.loading){this.loading.next=key;this.strike();return}
+    this.connect();
+    const ctx=this.ctx,media=this.media;
+    ctx.resume();this.halt();this.strike();
+    if(key==='paused')return;
+    this.strike(.053,.28);
+    if(key==='stopped'){
+      this.pos=0;if(this.duration)media.currentTime=0;
+      this.state=key;this.pressed=performance.now()+175;return;
+    }
+    const request=this.pending=new AbortController();
+    try{
+      this.select(this.index);
+      if(key==='playing'){
+        if(this.duration&&this.pos>=this.duration)this.pos=0;
+        if(this.duration||this.pos)media.currentTime=this.pos;
+        this.gain.gain.cancelScheduledValues(ctx.currentTime);
+        this.gain.gain.setValueAtTime(this.volume,ctx.currentTime);
+        this.state=key;
+        await media.play();
+      }else{
+        if(!this.duration)await new Promise((resolve,reject)=>{
+          const signal=request.signal;
+          media.addEventListener('loadedmetadata',resolve,{once:true,signal});
+          signal.addEventListener('abort',reject,{once:true});
+        });
+        if(request!==this.pending)return;
+        this.start=ctx.currentTime;this.state=key;
+        this.rate=key==='rewind'?-5:5;
+        const osc=ctx.createOscillator(),gain=ctx.createGain();
+        osc.type='triangle';osc.frequency.value=72;gain.gain.value=0;
+        gain.gain.setTargetAtTime(.016,this.start,.045);
+        osc.connect(gain).connect(ctx.destination);osc.start();this.motor={osc,gain};
+      }
+    }catch(e){if(request===this.pending){this.halt();this.error?.()}}
+  }
+  load(i,reduced){
+    if(this.loading){this.loading.queue=i;return}
+    this.connect();this.ctx.resume();this.halt();this.strike();
+    const ms=reduced?0:1450;
+    this.loading={from:this.index,to:i,start:performance.now(),ms};
+    if(ms){this.strike(.44,.19);this.strike(.98,.29);this.strike(1.19)}
+    // Start the selected stream in the initiating gesture for Safari.
+    // Keep the leader silent, then cue the first sample after threading.
+    this.gain.gain.cancelScheduledValues(this.ctx.currentTime);
+    this.gain.gain.setValueAtTime(0,this.ctx.currentTime);
+    try{
+      this.select(i);
+      this.media.play().catch(()=>{}); // command() retries and reports playback failures
+    }catch(e){this.loading=null;this.error?.();return}
+    this.timer=setTimeout(()=>{
+      this.media.pause();this.index=i;this.pos=0;
+      const queue=this.loading.queue,next=this.loading.next||'playing';
+      this.loading=null;
+      if(queue!=null&&queue!==i)return this.load(queue,reduced);
+      this.command(next).catch(()=>this.error?.());
+    },ms);
+  }
+  level(n){this.volume=unit(n);if(this.gain&&!this.loading)this.gain.gain.setTargetAtTime(this.volume,this.ctx.currentTime,.018)}
+  close(){
+    if(this.closed)return;
+    this.closed=true;clearTimeout(this.timer);this.halt();
+    if(this.media){this.media.removeAttribute('src');this.media.load();this.source.disconnect()}
+    if(this.ctx&&this.ctx.state!=="closed")this.ctx.close();
+  }
 }

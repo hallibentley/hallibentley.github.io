@@ -1,124 +1,115 @@
-const deck=new Image();
-deck.src='assets/deck.jpg';
-const hand=new FontFace('TapePen','url(assets/Caveat.ttf)');
-document.fonts.add(hand);
-const penReady=hand.load().catch(()=>null);
-// With a constant linear tape speed, the wound area changes linearly.
-// Integrating speed / radius gives an angle proportional to radius change.
-const spoolFactor=m=>2*Math.PI*21/150*(m.buffer?.duration||36)/36;
-const cabinet={x:619,y:292,w:195,height:1740};
-function disc(c,x,y,r,color){
-  c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill();
-}
-function spool(c,x,y,r,theta,label,scale=1){
-  c.save();c.translate(x,y);c.scale(scale,scale);
-  c.shadowColor='#130900a0';c.shadowOffsetY=8;c.shadowBlur=12;
-  disc(c,0,0,230,'#36291f');c.shadowColor='transparent';
-  disc(c,0,0,226,'#665c50');disc(c,0,0,r,'#2b1910');
-  for(let i=66;i<r;i+=3.7)discRing(c,i,'#9f7c5529',1);
-  const metal=c.createLinearGradient(-140,-180,135,175);
-  ['#65594b','#bfaf99','#f6e9ce','#a59378','#dbcdb8','#837563'].forEach((v,i)=>metal.addColorStop(i/5,v));
-  // The studio light stays put while the punched aluminum flanges turn.
-  c.rotate(theta);
-  const flange=new Path2D();flange.arc(0,0,228,0,Math.PI*2);
-  for(let i=0;i<3;i++){
-    const a=i*Math.PI*2/3;
-    const pt=(r,t)=>[r*Math.cos(a+t),r*Math.sin(a+t)];
-    flange.moveTo(...pt(202,.14));
-    flange.arc(0,0,202,a+.14,a+1.23);
-    flange.quadraticCurveTo(...pt(202,1.39),...pt(177,1.375));
-    flange.lineTo(...pt(98,1.24));
-    flange.quadraticCurveTo(...pt(79,1.17),...pt(79,1.00));
-    flange.arc(0,0,79,a+1,a+.37,true);
-    flange.quadraticCurveTo(...pt(79,.2),...pt(98,.13));
-    flange.lineTo(...pt(177,-.005));
-    flange.quadraticCurveTo(...pt(202,-.02),...pt(202,.14));flange.closePath();
+const deck=new Image(),spines=new Image();
+deck.src='assets/m8.png';spines.src='assets/concert-boxes.png';
+const penReady=spines.decode();
+const deckScale=200/768,keys=['rewind','forward','stopped','playing','paused'];
+const keyX=i=>98+(42+75*i)*1.5;
+function paintShelf(c,m){
+  const swap=m.loading,t=swap?unit((performance.now()-swap.start)/(swap.ms||1)):0;
+  const TAU=Math.PI*2,progress=m.progress;
+  function circle(x,y,r){c.beginPath();c.arc(x,y,r,0,TAU)}
+  function art(){c.drawImage(deck,0,0,768,768)}
+  function crop(x,y,w,h,dx,dy,dw,dh){
+    const k=deck.naturalWidth/768;
+    c.drawImage(deck,x*k,y*k,w*k,h*k,dx,dy,dw,dh);
   }
-  c.save();c.rotate(-theta);c.fillStyle=metal;c.rotate(theta);
-  c.shadowColor='#0d0605ba';c.shadowBlur=6;c.shadowOffsetY=5;
-  c.fill(flange,'evenodd');c.shadowColor='transparent';
-  c.clip(flange,'evenodd');
-  c.globalAlpha=.22;c.drawImage(deck,425,135,418,340,-231,-231,462,462);
-  c.globalAlpha=1;discRing(c,219,'#fff2d89a',2);discRing(c,211,'#251a0e79',1.3);
-  c.restore();c.strokeStyle='#685440';c.lineWidth=2;c.stroke(flange);
-  c.save();c.rotate(-.14);
-  c.fillStyle='#403627';c.font='bold 20px Courier';c.textAlign='center';c.fillText(label,0,-145);c.restore();
-  for(let i=0;i<3;i++){c.rotate(2*Math.PI/3);disc(c,61,0,5,'#362920');disc(c,60,-1,3,'#c9b59a')}
-  disc(c,0,0,56,'#392e26');disc(c,0,0,46,metal);disc(c,0,0,27,'#362d27');disc(c,0,0,15,metal);
-  c.restore();
-}
-function discRing(c,r,ink,line){
-  c.strokeStyle=ink;c.lineWidth=line;c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke();
-}
-function drawDeck(c,m,load=1){
-  c.save();c.drawImage(deck,0,0,1254,1254);
-  const p=m.progress,r1=Math.sqrt(64**2+(214**2-64**2)*(1-p)),r2=Math.sqrt(64**2+(214**2-64**2)*p);
-  if(load>.86){
-    // Solve the outer tangent for each changing pack radius. Both reels
-    // rotate counterclockwise, with equal tape speed at the two rims.
-    function tangent(x,r,X,Y,side){
-      const a=Math.atan2(Y-280,X-x)+side*Math.acos(r/Math.hypot(X-x,Y-280));
-      return [x+r*Math.cos(a),280+r*Math.sin(a)];
+  function reel(right,p){
+    // Wound area is proportional to tape length. Integrating inverse radius
+    // gives a continuous angle even when reversing at an arbitrary position.
+    const r=Math.sqrt(65**2+(150**2-65**2)*(right?p:1-p));
+    const angle=(right?65-r:r-150)*1.34*(m.duration||36)/36;
+    c.save();c.scale(1,1.04);circle(0,0,170);c.clip();c.rotate(angle);
+    c.scale(1,1/1.04);c.translate(right?-562:-203,right?-193:-191);art();
+    c.translate(right?562:203,right?193:191);
+    for(let i=0;i<3;i++){
+      c.save();c.rotate(i*TAU/3);
+      c.beginPath();c.moveTo(-67,-119);c.bezierCurveTo(-76,-162,76,-162,67,-119);
+      c.lineTo(35,-68);c.quadraticCurveTo(30,-59,18,-62);c.lineTo(-18,-62);
+      c.quadraticCurveTo(-30,-59,-35,-68);c.closePath();c.clip();
+      const g=c.createRadialGradient(0,0,59,0,0,155);
+      g.addColorStop(0,'#261910');g.addColorStop(.6,'#594638');g.addColorStop(1,'#30251e');
+      c.fillStyle=g;c.beginPath();c.arc(0,0,160,0,TAU);c.arc(0,0,r,0,TAU,true);c.fill();
+      // Retain a little texture from the shaded backing through the slots.
+      c.globalAlpha=.34;c.clip();crop(495,40,136,100,-68,-153,136,100);
+      c.restore();
     }
-    c.strokeStyle='#24130b';c.lineWidth=6;c.beginPath();
-    c.moveTo(...tangent(328,r1,111,603,1));c.lineTo(111,603);
-    c.quadraticCurveTo(102,657,162,670);c.lineTo(375,678);c.lineTo(530,691);
-    c.lineTo(725,691);c.lineTo(890,678);c.lineTo(1110,665);
-    c.quadraticCurveTo(1150,650,1141,596);c.lineTo(...tangent(932,r2,1141,596,-1));c.stroke();
-    c.save();c.lineWidth=1.75;c.strokeStyle='#bd91685c';c.setLineDash([9,84,3,143]);
-    c.lineDashOffset=-m.time*spoolFactor(m)*(214**2-64**2)/(2*(m.buffer?.duration||36));c.stroke();c.restore();
-  }
-  const factor=spoolFactor(m);
-  spool(c,932,280,r2,-factor*(r2-64),'AMPEX');
-
-  for(const [i,x] of [290,676].entries()){
-    // Restore the scale behind the photographed resting needle.
-    c.save();c.beginPath();c.moveTo(x-112,1024);c.lineTo(x-25,1110);c.lineTo(x-9,1110);c.lineTo(x-101,1024);c.clip();
-    c.drawImage(deck,x-79,1022,100,90,x-119,1022,100,90);c.restore();
-    c.save();c.translate(x,1107);c.rotate(-.87+1.72*m.meters[i]);
-    c.fillStyle='#321807';c.fillRect(-2,-132,4,132);c.restore();
-  }
-  c.save();c.translate(1035,1043);c.rotate((m.volume-.5)*4.55);
-  c.beginPath();c.arc(0,0,88,0,2*Math.PI);c.clip();c.drawImage(deck,-1035,-1043,1254,1254);c.restore();
-  if(m.node){c.fillStyle='#160b0266';c.fillRect(686,799,114,77)}
-  c.fillStyle='#311d10';c.fillRect(0,1254,1254,486);
-  boxes.forEach((box,i)=>{
-    c.save();c.translate(28+(m.index===i?10-34*Math.sin(load*Math.PI):0),1270+i*150);c.rotate([-.004,.006,-.008][i]);
-    c.shadowColor='#140b07';c.shadowBlur=11;c.shadowOffsetY=7;
-    c.fillStyle=['#97734b','#7f4128','#504837'][i];c.fillRect(0,0,1190,142);
-    c.shadowColor='transparent';c.fillStyle=['#e3cd9e','#d9ba88','#dfd0ac'][i];c.fillRect(26,9,1132,121);
-    c.globalAlpha=.24;c.drawImage(deck,60,58,600,76,26,9,1132,121);c.globalAlpha=1;
-    c.drawImage(deck,81,10,837,12,0,132,1190,8);
-    c.fillStyle='#3e210d56';c.fillRect(25,9,4,115);
-    c.fillRect(1149,9,8,119);
-    c.fillStyle=box.ink;c.font='74px TapePen, cursive';
-    c.fillText(box.band,48,91,385);
-    c.font='68px TapePen, cursive';c.fillText(box.venue,470,94,363);
-    c.font='62px TapePen, cursive';c.fillText(tapeLabel(box),902,93);
-    if(m.index===i){c.fillStyle='#d6a15e';c.fillRect(2,7,12,123)}
     c.restore();
+  }
+  c.save();c.translate(613,290);c.scale(deckScale,deckScale);art();
+  const unload=swap&&t<.42,thread=swap?unload?1-glide(t/.16):glide((t-.76)/.24):1;
+  if(swap){
+    const g=c.createRadialGradient(0,0,20,0,0,181);
+    g.addColorStop(0,'#231913');g.addColorStop(.93,'#493628');g.addColorStop(1,'#181310');
+    c.fillStyle=g;c.save();c.translate(203,191);c.scale(1,1.04);circle(0,0,172);c.fill();c.restore();
+    crop(187,176,32,32,187,176,32,32);
+    // Clear only the short spans between guides. Keep the original rollers
+    // and head cover in front of the leader as it takes up slack.
+    const spans=[[93,347,107,382],[148,413,205,429],[212,429,262,415],
+                 [496,416,548,430],[552,430,613,414],[649,386,667,348]];
+    c.save();
+    for(const [x,y,u,v] of spans){
+      const n=Math.hypot(u-x,v-y);
+      c.save();c.translate(x,y);c.rotate(Math.atan2(v-y,u-x));
+      crop(x<380?51:685,391,19,8,0,-4,n,8);
+      c.restore();
+    }
+    c.strokeStyle='#3e1d0e';c.lineWidth=5;
+    c.beginPath();
+    spans.forEach(([x,y,u,v],i)=>{
+      const p=unit(thread*spans.length-i);
+      c.moveTo(x,y);c.quadraticCurveTo(x+(u-x)*p*.5,y+(v-y)*p*.5+20*(1-thread)*p,x+(u-x)*p,y+(v-y)*p);
+    });
+    c.stroke();c.restore();
+  }else{c.save();c.translate(203,191);reel(false,progress);c.restore()}
+  c.save();c.translate(562,193);reel(true,unload||!swap?progress:0);c.restore();
+  // Widen the mechanical key bank inside the existing fascia for touch.
+  crop(24,471,166,115,24,471,74,115);
+  crop(190,471,380,115,98,471,570,115);
+  crop(570,471,173,115,668,471,75,115);
+  const i=keys.indexOf(m.state);
+  if(!swap&&i>=0&&(i!==2||performance.now()<m.pressed)){
+    c.fillStyle='#150f0b';c.fillRect(keyX(i)-51,504,102,65);
+    crop(199+i*75,504,66,66,keyX(i)-49,517,99,53);
+    c.fillStyle='#13090455';c.fillRect(keyX(i)-49,517,99,53);
+  }
+  c.save();circle(645,673,52);c.clip();c.translate(645,673);c.rotate((m.volume-.5)*4.7);
+  c.translate(-645,-673);art();c.restore();
+  m.meters.forEach((v,j)=>{
+    c.save();c.translate(189+j*243,706);c.beginPath();c.rect(-90,-86,180,86);c.clip();
+    c.rotate(-.94+1.9*v);c.fillStyle='#321a0d';c.fillRect(-1.55,-67,3.1,70);c.restore();
   });
   c.restore();
-}
-
-// Map only the front face and the three paper spines. The side panels,
-// shelf lip, seams, shadows and box lids belong to the room photograph.
-const spines=[[844,431,115,17],[844,452,115,16],[842,472,116,17]];
-function paintShelf(c,rack,m,load){
-  c.save();
-  c.beginPath();c.moveTo(625,298);c.lineTo(810,298);c.lineTo(807,479);c.lineTo(626,481);c.closePath();c.clip();
-  c.drawImage(rack,37,37,1180,1166,624,297,187,185);
-  c.restore();
-  spines.forEach(([x,y,w,h],i)=>{
-    c.save();c.translate(x,y+h*.5);c.rotate([-.015,-.008,.012][i]);
-    c.drawImage(rack,30,1280+150*i,1122,119,0,-h*.5,w,h);
+  // The case backs, lids and worn label edges travel as one piece.
+  const y0=tapeY(0);
+  c.save();c.translate(827,y0);
+  c.transform(1,0,.92,1,0,0);c.drawImage(roomImage,848,422,88,7,0,-8,141,8);c.restore();
+  function spine(b,x,y,width,height){
+    c.drawImage(spines,0,b.top,spines.width,b.bottom-b.top,x,y,width,height);
+  }
+  boxes.forEach((b,i)=>{
+    const lift=swap&&i===(unload?swap.from:swap.to)?Math.sin(Math.PI*unit(unload?t/.42:(t-.42)/.58)):0;
+    c.save();c.translate(827,tapeY(i));c.rotate(b.angle);
+    c.save();c.transform(1,1,0,1,0,0);
+    spine(b,-7,0,8,tapeHeight);
+    c.fillStyle='#24160899';c.fillRect(-7,0,8,tapeHeight);c.restore();
+    c.fillStyle='#21160f';c.fillRect(-1,-1,143,tapeHeight+1);
+    c.translate(-9*lift,2*lift);
+    if(m.inspect?.index!==i)spine(b,0,0,141,tapeHeight);
     c.restore();
   });
-  const travel=1-load;
-  const unit=cabinet.w/1254;
-  c.translate(cabinet.x+unit*328+232*travel,cabinet.y+unit*280+(103+20*m.index)*travel);
-  c.scale(unit,unit);
-  const radius=Math.sqrt(64**2+(214**2-64**2)*(1-m.progress));
-  spool(c,0,0,radius,-spoolFactor(m)*(214-radius)-travel*.4,
-    tapeLabel(boxes[m.index]),1-.48*travel);
+  if(m.inspect){
+    const {index,amount}=m.inspect,b=boxes[index];
+    const k=1+1.32*amount;
+    c.save();
+    c.translate(897.5-110*amount,tapeY(index)+12-(tapeY(index)+12-350)*amount);
+    c.rotate(b.angle-.024*amount);c.scale(k,k);
+    c.shadowColor='rgba(20,10,3,'+(.65*amount)+')';c.shadowBlur=18*amount;c.shadowOffsetY=20*amount;
+    spine(b,-70.5,-12,141,tapeHeight);c.restore();
+  }
+  if(swap){
+    const p=unload?glide((t-.12)/.3):1-glide((t-.42)/.34);
+    const i=unload?swap.from:swap.to;
+    c.save();c.translate(613+203*deckScale+235*p,290+191*deckScale+(tapeY(i)+12-340)*p-39*Math.sin(p*Math.PI));
+    c.scale(deckScale*(1-.43*p),deckScale*(1-.92*p));c.rotate(-.25*p);
+    if(p<.999)reel(false,unload?progress:0);c.restore();
+  }
 }
