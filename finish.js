@@ -9,6 +9,15 @@ function finishes(scene,land){
  const noise=new THREE.CanvasTexture(c);noise.wrapS=noise.wrapT=THREE.RepeatWrapping;
  const env=new THREE.Texture(land);env.colorSpace=THREE.SRGBColorSpace;env.mapping=THREE.EquirectangularReflectionMapping;env.needsUpdate=true;
  scene.environment=env;
+ const stock=new THREE.Texture(stockImage);
+ stock.colorSpace=THREE.SRGBColorSpace;stock.needsUpdate=true;
+ stock.anisotropy=2;
+ scene.userData.stock=stock;
+ const scans=scene.userData.scans={};
+ for(const [name,image] of Object.entries({cabMap:cabImage,curbMap:curbImage,driverMap:driverImage})){
+   const map=new THREE.Texture(image);map.colorSpace=THREE.SRGBColorSpace;
+   map.needsUpdate=true;map.anisotropy=2;scans[name]={value:map};
+ }
  const seen=new Set();
  scene.traverse(o=>{
    if(!o.isMesh)return;
@@ -19,12 +28,29 @@ function finishes(scene,land){
    const metal=[0xada799,0x978975,0x9b9c93].includes(tint);
    mat.roughness=mat.transparent?.094:metal?.24:[0x344a42,0x466260,0x503023,0x563629,0x211e1a].includes(tint)?.47:.81;
    mat.metalness=mat.transparent?.52:metal?.9:.075;mat.envMapIntensity=mat.transparent?1.05:metal?1.7:.47;
+   const tile=new Map([[0x895141,1],[0xd9cdb5,2],[0x92684b,3],[0x466260,4],[0x344a42,4],[0x304442,4],[0x503023,5]]).get(tint)||0;
    mat.onBeforeCompile=s=>{
+     Object.assign(s.uniforms,scans);
+     s.uniforms.stockMap={value:stock};
+     s.uniforms.tile={value:tile};
      s.uniforms.fibre={value:noise};
      s.vertexShader='varying vec3 pointM;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npointM=(modelMatrix*vec4(position,1.)).xyz;');
-     s.fragmentShader='varying vec3 pointM; uniform sampler2D fibre;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+     s.fragmentShader='varying vec3 pointM; uniform sampler2D fibre,stockMap,cabMap,curbMap,driverMap;uniform float tile;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
        #include <roughnessmap_fragment>
        vec3 p=pointM;
+       if(tile>.5){
+         vec3 n=abs(normalize(cross(dFdx(p),dFdy(p))));
+         vec2 surface=n.y>max(n.x,n.z)?p.xz:(n.z>n.x?p.xy:p.zy);
+         if(tile==2.)surface=vec2(p.x,p.z+sign(p.z)*.54*(2.84-p.y));
+         vec2 tiled=surface*(tile==1.?1.55:tile==3.?.78:1.);
+         vec2 quadrant=vec2(tile==2.||tile==4.?1.:0.,tile<=2.?1.:0.);
+         vec2 st=.5*quadrant+.006+.488*abs(2.*fract(tiled*.5)-1.);
+         vec3 scan=texture2D(stockMap,st).rgb;
+         float occ=1.-.32*exp(-12.*abs(1.08-abs(p.z)))-.15*exp(-15.*abs(p.x-.39));
+         if(tile==5.)diffuseColor.rgb*=.60+scan.r*2.;
+         else diffuseColor.rgb=scan*occ*(tile==4.?.76:tile==3.?1.35:tile==1.?1.45:.98);
+         if(tile==2.||tile==4.) diffuseColor.rgb*=1.-.25*exp(-75.*abs(mod(p.x-.362+.3615,.723)-.3615));
+       }
        vec2 uvM=vec2(p.x+.74*p.z,p.y+.63*p.z-.31*p.x);
        float tooth=texture2D(fibre,uvM*1.17).r-.5;
        float bloom=texture2D(fibre,uvM*.051).g-.5;
@@ -72,7 +98,7 @@ function finishes(scene,land){
        shade*=1.-.59*exp(-abs(p.y-.927)*34.-abs(abs(p.z)-.56)*11.);
        reflectedLight.indirectDiffuse*=max(.13,shade);
        reflectedLight.indirectSpecular*=max(.25,shade);
-     `);
+     `).replace('#include <opaque_fragment>',cabFinish+'\n#include <opaque_fragment>');
    };
  });
 }

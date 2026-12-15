@@ -90,13 +90,13 @@ function enter(context){
   // coordinates avoid the swimming/stretch at the edges of a coarse UV grid.
   const parked=new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
   const backing=new THREE.ShaderMaterial({
-    uniforms:{land:{value:land},parked:{value:parked},size:{value:new THREE.Vector2(w,h)},
+    uniforms:{curbMap:world.userData.scans.curbMap,land:{value:land},parked:{value:parked},size:{value:new THREE.Vector2(w,h)},
       plate:{value:new THREE.Vector4(ref.left,ref.top,ref.width,ref.height)},
       seam:{value:new THREE.Vector2(tile.left,tile.width)}},
-    vertexShader:`uniform mat4 parked;varying vec4 photo;
-      void main(){vec4 point=modelMatrix*vec4(position,1.);photo=parked*point;
+    vertexShader:`uniform mat4 parked;varying vec4 photo;varying vec3 groundPoint;
+      void main(){vec4 point=modelMatrix*vec4(position,1.);photo=parked*point;groundPoint=point.xyz;
       gl_Position=projectionMatrix*viewMatrix*point;}`,
-    fragmentShader:`uniform sampler2D land;uniform vec2 size,seam;uniform vec4 plate;varying vec4 photo;
+    fragmentShader:`varying vec3 groundPoint;uniform sampler2D land,curbMap;uniform vec2 size,seam;uniform vec4 plate;varying vec4 photo;
       void main(){
         vec2 px=(.5+.5*photo.xy/photo.w*vec2(1.,-1.))*size;
         vec2 uv=(px-plate.xy)/plate.zw;
@@ -104,7 +104,38 @@ function enter(context){
         float mirror=1.-abs(mod(lane,2.)-1.);
         vec3 a=texture2D(land,vec2(uv.x,1.-uv.y)).rgb;
         vec3 b=texture2D(land,vec2(.89*mirror,1.-uv.y)).rgb;
-        gl_FragColor=vec4(mix(a,b,smoothstep(.511,.519,uv.y)),1.);
+        vec3 original=mix(a,b,smoothstep(.511,.519,uv.y));
+        // Beyond the shoulder use metres along and across the parked coach.
+        // Only the exterior approach uses the original camera projection.
+        float lateral=1.-abs(mod(.54+groundPoint.x/15.,2.)-1.);
+        float across=groundPoint.z;
+        float road=.571+.046*clamp((across+8.)/6.,0.,1.);
+        float shoulder=.65+.31*abs(1.-mod(1.28+across*.084,2.));
+        float verge=smoothstep(-8.1,-7.95,across)*(1.-smoothstep(-2.15,-1.93,across));
+        vec3 asphalt=mix(texture2D(land,vec2(lateral,1.-shoulder)).rgb,
+                         texture2D(land,vec2(lateral,1.-road)).rgb,verge);
+        vec3 dir=groundPoint-cameraPosition;
+        float range=length(dir.xz);
+        float bearing=atan(dir.z,dir.x)/3.14159265;
+        // Compress the field beyond the gravel into the actual turnout
+        // plate, preserving the surveyed road edges at either side.
+        float az=1.-abs(mod(.34+2.*bearing,2.)-1.);
+        float line=.435+.13*(1.-exp(-max(0.,-dir.y)*6./max(.01,range)));
+        vec3 hills=texture2D(land,vec2(az*.93,1.-min(.565,line))).rgb;
+        float distanceMix=smoothstep(7.7,15.,range)*smoothstep(1.95,6.,abs(across));
+        vec3 view=mix(asphalt,hills,distanceMix);
+        float nearCab=1.-smoothstep(1.22,2.92,cameraPosition.z);
+        // Through the open stepwell the ground continues the passenger view.
+        vec3 d=groundPoint-vec3(-.315,2.51,.055);
+        float front=d.z*.913545-d.y*.406737;
+        if(d.z>1.1 && front>0.){
+          vec2 q=.5+vec2(-d.x*.40677,(d.y*.913545+d.z*.406737)*.54565)/front;
+          float left=.304+.10*(.775-q.y);
+          float weight=smoothstep(left,left+.028,q.x)*(1.-smoothstep(.454,.48,q.x))
+                      *smoothstep(.076,.175,q.y)*(1.-smoothstep(.744,.78,q.y));
+          view=mix(view,texture2D(curbMap,q).rgb,weight);
+        }
+        gl_FragColor=vec4(mix(original,view,nearCab),1.);
         #include <colorspace_fragment>
       }`
   });
@@ -116,6 +147,8 @@ function enter(context){
   // behind the windows is needed beyond the surveyed turnout.
   world.remove(floor);
   floor.geometry.dispose();floor.material.map.dispose();floor.material.dispose();
+  // The parked approach plate has no reverse view. Keep the cylindrical
+  // horizon and a continuous road outside the windows once aboard.
   exterior.add(horizon);
   horizon.material.depthWrite=false;horizon.renderOrder=-5;
   // Ground contact in the same coordinates as the exterior elevation.
@@ -134,7 +167,13 @@ function enter(context){
   renderer.setClearColor(0x000000,0);
   const draw=()=>{
     renderer.clear();
-    if(page)renderer.render(exterior,cam);
+    if(page){
+      const aboard=cam.position.z<1.22;
+      wall.visible=!aboard;
+      ground.scale.y=aboard?2:1;
+      ground.position.z=aboard?0:(start.z-.04-47)/2;
+      renderer.render(exterior,cam);
+    }
     renderer.clearDepth();
     renderer.render(world,cam);
   };
@@ -193,7 +232,7 @@ function enter(context){
   journey.dispose=()=>{
     gesture.remove();cancelAnimationFrame(journey.spatial.frame);m.close();
     world.traverse(o=>{o.geometry?.dispose();for(const mat of [o.material].flat()){mat?.map?.dispose();mat?.dispose()}});
-    exterior.children.forEach(o=>{o.geometry.dispose();o.material.dispose()});land.dispose();shade.dispose();world.environment?.dispose();renderer.dispose();
+    exterior.children.forEach(o=>{o.geometry.dispose();o.material.dispose()});Object.values(world.userData.scans).forEach(u=>u.value.dispose());world.userData.stock.dispose();land.dispose();shade.dispose();world.environment?.dispose();renderer.dispose();
   };
   let lastFold=-1;
   // Carry the real elevation, leaves and stepwell on the travelling chassis.
@@ -276,9 +315,7 @@ function inside(context){
  const room=journey.room=document.createElement('div');
  room.className='room-controls';
  root.append(room);
- const narrow=w/h<1.25;
- const closeScale=Math.min(w/(narrow?215:407),h/243);
- const views=[gate,[closeScale,narrow?716:794,395],[Math.min(w/156,h/105),900,454]];
+ const views=[gate,[Math.min(w/378,h/254),787,392]];
  for(const v of views.slice(1)){
    v[1]=Math.max(w/2/v[0]+2,Math.min(1534-w/2/v[0],v[1]));
    v[2]=Math.max(h/2/v[0]+2,Math.min(1022-h/2/v[0],v[2]));
@@ -286,10 +323,76 @@ function inside(context){
  room.setAttribute('aria-label','Inside Furthur');room.setAttribute('role','group');
  const status=document.createElement('span');status.setAttribute('role','status');room.append(status);
  let mode=0,busy=false,dirty=true,prev=0;
+ // The landing eye and projection stay untouched during free look.
+ // YXZ turns around world up first, then pitches around the local right axis.
+ const rest=new THREE.Euler().setFromQuaternion(cam.quaternion,'YXZ');
+ const initial=w<h && w<761 ? .29 : 0;
+ let yaw=0,tilt=0,aimX=0,aimY=0,drag=null,discard=false,last=performance.now();
+ let settling=initial&&!reduced?last:null;
+ if(reduced)yaw=aimX=initial;
+ function gaze(amount=1){
+   cam.rotation.set(rest.x+tilt*amount,rest.y+yaw*amount,0,'YXZ');
+   cam.updateMatrixWorld();
+ }
+ function aim(x,y){
+   aimX=x;
+   aimY=Math.max(-Math.PI/2,Math.min(Math.PI/2,rest.x+y))-rest.x;
+ }
+ room.addEventListener('pointerdown',e=>{
+   if(mode||busy||!e.isPrimary||e.button!==0)return;
+   discard=false;settling=null;aimX=yaw;aimY=tilt;
+   drag={id:e.pointerId,x:e.clientX,y:e.clientY,a:yaw,b:tilt};
+   e.target.setPointerCapture(e.pointerId);
+ });
+ room.addEventListener('pointermove',e=>{
+   if(!drag||drag.id!==e.pointerId)return;
+   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+   if(!discard&&Math.hypot(dx,dy)<7)return;
+   if(!discard)room.setPointerCapture(e.pointerId);
+   discard=true;
+   const k=Math.max(1/(lens*gate[0]),Math.PI/(3*w));
+   aim(drag.a+dx*k,drag.b+dy*k);
+ });
+ room.addEventListener('lostpointercapture',e=>{if(drag?.id===e.pointerId&&!room.hasPointerCapture(e.pointerId))drag=null});
+ room.addEventListener('click',e=>{
+   if(discard&&e.detail){e.stopPropagation();e.preventDefault();discard=false}
+ },true);
+ room.addEventListener('keydown',e=>{
+   if(mode||busy||!e.key.startsWith('Arrow'))return;
+   settling=null;e.preventDefault();
+   aim(aimX+(e.key==='ArrowLeft'? .07:e.key==='ArrowRight'?-.07:0),
+       aimY+(e.key==='ArrowUp'? .05:e.key==='ArrowDown'?-.05:0));
+ });
+ function updateLook(now){
+   const k=reduced?1:1-Math.exp(-Math.max(0,now-last)/48);
+   last=now;
+   if(mode||busy)return;
+   if(settling!==null){
+     const t=(now-settling)/950;
+     yaw=aimX=initial*glide(t);
+     if(t>=1)settling=null;
+   }else{
+     if(yaw===aimX&&tilt===aimY)return;
+     yaw+=k*(aimX-yaw);tilt+=k*(aimY-tilt);
+     if(Math.abs(yaw-aimX)<.0001)yaw=aimX;
+     if(Math.abs(tilt-aimY)<.0001)tilt=aimY;
+   }
+   gaze();align();draw();
+ }
+ if(initial&&reduced){gaze();draw()}
+ const credits=document.createElement('a');
+ credits.href='recordings.html';credits.target='_blank';credits.rel='noopener';
+ credits.className='tape-credit';credits.textContent='Grateful Dead · noncommercial tapes & credits';
+ room.append(credits);
  const items=[];
  room.addEventListener('keydown',e=>{
    if(e.key!=='Tab')return;
+   // Recover the reference framing for keyboard access to offscreen objects.
+   if(!mode&&!busy&&(yaw||tilt||settling!==null)){
+     settling=null;aimX=yaw=aimY=tilt=0;gaze();align();draw();
+   }
    const order=items.map(o=>o.el).filter(el=>!el.hidden);
+   if(!credits.hidden)order.push(credits);
    if(!order.length)return;
    const i=order.indexOf(document.activeElement);
    e.preventDefault();order[(i+(e.shiftKey?-1:1)+order.length)%order.length].focus({preventScroll:true});
@@ -305,38 +408,83 @@ function inside(context){
  }
  const paper=control([0],'Return home through the paper',0,0,0,0,()=>move(-1));
  const inspect=control([0],'Examine the tape recorder',716,390,206,206,()=>move(1));
- const stack=control([0],'Choose a tape',901,456,126,88,()=>move(2));
- const back=control([1,2],'Step back into the bus',0,0,0,0,()=>move(0));
+ const stack=control([0],'Choose a tape',898,(490+tapeY(0))/2,141,boxes.length*tapeHeight,()=>move(1));
+ const back=control([1],'Step back into the bus',0,0,0,0,()=>move(0));
  back.classList.add('step-back');
- const play=control([1],'Play or pause tape',735,417,20,26,()=>{
-   status.textContent='';
-   m.play().catch(e=>{if(e.name!=='AbortError')status.textContent='Unable to play this tape.'});
- });
- control([1],'Stop tape',715,417,19,26,()=>{m.stop();m.pos=0});
- control([1],'Rewind ten seconds',677,417,19,26,()=>m.seek(-10));
- control([1],'Advance ten seconds',696,417,19,26,()=>m.seek(10));
- control([1],'Volume',780,456,43,42,null,true);
- const tapes=boxes.map((box,i)=>control(narrow?[2]:[1,2],box.band+' · '+box.venue+' · '+tapeLabel(box),900,440+20*i,117,20,()=>{
-    m.load(i);status.textContent='';if(mode===2)move(1);
+ m.error=()=>status.textContent='Unable to play this tape.';
+ const buttons=keys.map((key,i)=>control([1],['Rewind','Fast forward','Stop','Play','Pause'][i],
+    613+keyX(i)*deckScale,290+534*deckScale,112*deckScale,39,()=>{
+      status.textContent='';m.command(key).catch(m.error);
+    }));
+ const dial=control([1],'Volume',613+645*deckScale,290+673*deckScale,38,38,null,true);
+ dial.onpointerdown=e=>{
+   e.preventDefault();dial.setPointerCapture(e.pointerId);
+   const initial=m.volume;
+   dial.onpointermove=p=>{
+     m.level(initial+(p.clientX-e.clientX+e.clientY-p.clientY)/132);
+     dial.value=Math.round(m.volume*100);dirty=true;
+   };
+ };
+ dial.onlostpointercapture=()=>dial.onpointermove=null;
+ const tapes=boxes.map((box,i)=>control([1],tapeLabel(box),898,tapeY(i)+tapeHeight/2,141,tapeHeight,()=>{
+    status.textContent='';m.inspect=null;m.load(i,reduced);
  }));
+ // Hold a case to inspect its original label. Release returns it to the
+ // shelf without changing the recording or moving the cabin camera.
+ tapes.forEach((el,index)=>{
+   let timer,held=false;
+   el.style.touchAction='none';
+   el.oncontextmenu=e=>e.preventDefault();
+   el.onpointerdown=e=>{
+     if(!e.isPrimary||e.button!==0)return;
+     held=false;el.setPointerCapture(e.pointerId);
+     timer=setTimeout(()=>{
+       if(!active()||busy||!mode||m.loading)return;
+       held=true;m.inspect={index,amount:0,start:performance.now()};
+     },370);
+   };
+   el.onlostpointercapture=()=>{
+     clearTimeout(timer);
+     if(held&&m.inspect){
+       m.inspect.out=m.inspect.amount;m.inspect.start=performance.now();
+     }
+   };
+   el.addEventListener('click',e=>{
+     if(held&&e.detail){e.stopImmediatePropagation();e.preventDefault();held=false}
+   },true);
+ });
  function align(){
+   credits.hidden=busy||mode!==1;
+   room.classList.toggle('looking',!mode&&!busy);
    const [s,dx,dy]=views[mode];
    for(const o of items){
      const {el,modes,x,y,width,size}=o;
      el.hidden=busy||!modes.includes(mode);
      if(el.hidden)continue;
      let X=w/2+(x-dx)*s,Y=h/2+(y-dy)*s,W=width*s,H=size*s;
-     if(el===paper){
-       const p=screen(sheet.position);X=(p.x+1)*w/2;Y=(1-p.y)*h/2;W=s*sw*555;H=s*sh*285;
+     if(!mode){
+       const p=screen(el===paper?sheet.position:sight(x,y).add(eye));
+       X=(p.x+1)*w/2;Y=(1-p.y)*h/2;
+       const zoom=cam.projectionMatrix.elements[5]*h/(2*lens);
+       W=zoom*(el===paper?sw*555:width);H=zoom*(el===paper?sh*285:size);
+       if(p.z>1||X+W/2<0||X-W/2>w||Y+H/2<0||Y-H/2>h){el.hidden=true;continue}
      }
      if(el===back){X=w/2;Y=h/2;W=w;H=h}
-     Object.assign(el.style,{left:X+'px',top:Y+'px',width:Math.max(32,W)+'px',height:Math.max(tapes.includes(el)?18:44,H)+'px'});
+     if(tapes.includes(el)){
+       const gap=Math.max(24,H);
+       Y+=(tapes.indexOf(el)-(boxes.length-1)/2)*(gap-H);H=gap;
+     }else if(buttons.includes(el))H=Math.max(38,H);
+     else {W=Math.max(44,W);H=Math.max(44,H)}
+     Object.assign(el.style,{left:X+'px',top:Y+'px',width:W+'px',height:H+'px'});
    }
    tapes.forEach((el,i)=>el.setAttribute('aria-pressed',String(i===m.index)));
  }
  function move(to){
    if(busy)return;
-   busy=true;align();
+   // Choose the short turn to the deck even after several full revolutions.
+   yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw));
+   if(m.inspect){m.inspect=null;refresh()}
+   settling=null;aimX=yaw;aimY=tilt;drag=null;busy=true;align();
    const start=performance.now(),[s,x,y]=views[mode],home=to===-1;
    const from=cam.position.clone(),q=cam.quaternion.clone(),angle=cam.fov;
    const rel=from.clone().sub(sheet.position).applyQuaternion(q.clone().invert());
@@ -358,22 +506,34 @@ function inside(context){
        const light=glide((t-.58)/.36);sheet.material.color.setScalar(1-light);sheet.material.emissive.setScalar(light);
      }else{
        const [b,u,v]=views[to],mag=s*Math.pow(b/s,t),p=(s===b?t:(mag-s)/(b-s))*b/mag;
+       gaze(mode?t:1-t);
        lensGate(cam,w,h,[mag,x+(u-x)*p,y+(v-y)*p]);
      }
      draw();
      if(t<1){journey.motion=requestAnimationFrame(tick);return}
      if(home){context.reset();return}
      mode=to;busy=false;align();
-     if(journey.keyboard)(mode===2?tapes[m.index]:mode?play:inspect).focus({preventScroll:true});
+     if(journey.keyboard)(mode?buttons[3]:inspect).focus({preventScroll:true});
    }
    tick(start);
  }
  function animate(now){
    if(!active())return;
    journey.spatial.frame=requestAnimationFrame(animate);
-   if(!dirty&&(!m.node&&m.meters.every(x=>x<.003)&&play.getAttribute('aria-pressed')!=='true'||now-prev<32))return;
+   updateLook(now);
+   const held=m.inspect;
+   if(held&&(held.out!=null||held.amount<1)){
+     const t=reduced?1:glide((now-held.start)/210);
+     held.amount=held.out!=null?held.out*(1-t):t;
+     if(held.out!=null&&t===1)m.inspect=null;
+     dirty=true;
+   }
+   if(!dirty&&(!m.moving||now-prev<33))return;
    m.read();refresh();if(!busy)draw();dirty=false;prev=now;
-   play.setAttribute('aria-pressed',String(!!m.node));
+   buttons.forEach((button,i)=>{
+     const pressed=!m.loading&&keys[i]===m.state&&(i!==2||now<m.pressed);
+     if(button.getAttribute('aria-pressed')!==String(pressed))button.setAttribute('aria-pressed',String(pressed));
+   });
    tapes.forEach((el,i)=>el.setAttribute('aria-pressed',String(i===m.index)));
  }
  journey.collapse=()=>{if(busy)return true;if(!mode)return false;move(0);return true};
