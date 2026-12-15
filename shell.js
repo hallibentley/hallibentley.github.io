@@ -116,8 +116,14 @@ function buildCoach(scene,photo){
   // Forward folding pair. The jamb pin is fixed, the free edge slides on the header.
   const doors=[];
   for(let i=0;i<2;i++){
-    const paint=document.createElement("canvas");paint.width=skin.width;paint.height=skin.height;paint.getContext("2d").drawImage(original,0,0);const tex=new THREE.CanvasTexture(paint);tex.colorSpace=THREE.SRGBColorSpace;
-    tex.repeat.set(22/570,141/285);tex.offset.set((438-i*22)/570,34/285);tex.needsUpdate=true;
+    // Each leaf uses only 22 x 141 survey units. Extract once at the
+    // source pixel density, with no full-coach mip levels bleeding in.
+    const paint=document.createElement("canvas"), density=skin.width/570;
+    paint.width=Math.ceil(22*density);paint.height=Math.ceil(141*density);
+    paint.getContext("2d").drawImage(original,(438-i*22)*density,110*density,
+      22*density,141*density,0,0,paint.width,paint.height);
+    const tex=new THREE.CanvasTexture(paint);tex.colorSpace=THREE.SRGBColorSpace;
+    tex.generateMipmaps=false;tex.minFilter=THREE.LinearFilter;
     const o=part(cube,rubber,0,(head+foot)/2,0,half,head-foot,.024);
     o.material=[...Array(4).fill(material(teal)),new THREE.MeshBasicMaterial({map:tex}),material(0x473f37)];
     doors.push(o);

@@ -40,9 +40,13 @@ function enter(context){
   const planeQ=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,yaw,0,'YXZ'));
   contact.position.copy(pageHome);contact.position.y=1.650;contact.quaternion.copy(planeQ);
   const hand=interruption(context);
-  const gesture=document.createElement('canvas');gesture.width=w*2;gesture.height=h*2;
+  const mobile=matchMedia('(any-pointer: coarse)').matches || w<761;
+  const density=mobile?renderer.getPixelRatio():2;
+  const gesture=document.createElement('canvas');
+  gesture.width=Math.round(w*density);gesture.height=Math.round(h*density);
   gesture.style.cssText='position:fixed;inset:0;width:'+w+'px;height:'+h+'px;pointer-events:none;z-index:11';
-  root.append(gesture);const gc=gesture.getContext('2d');gc.scale(2,2);
+  root.append(gesture);const gc=gesture.getContext('2d');gc.scale(gesture.width/w,gesture.height/h);
+  const paintFaces=mobile?coachFaces(gc,cam,w,h,front,doors,sheet):null;
   const ramp=(time,a,b)=>glide((time-a)/(b-a));
   const sample=walkingLine(start);
   function pose(t){
@@ -196,7 +200,7 @@ function enter(context){
   stage.style.cssText='position:absolute;width:'+w+'px;height:'+h+'px;left:'+(-rect.left)+'px;top:'+(-rect.top)+'px;z-index:0;pointer-events:none';
   // Keep the full-size print and moving pennant on their own during
   // travel. Never shrink the viewport-sized GL surface into a footer link.
-  journey.keepExterior=matchMedia('(any-pointer: coarse)').matches || w<761;
+  journey.keepExterior=mobile;
   if (journey.keepExterior) {
     stage.style.cssText='position:fixed;inset:0;visibility:hidden;pointer-events:none';
     if(stage.parentNode!==root)root.append(stage);
@@ -208,6 +212,7 @@ function enter(context){
   // bitmap decoder falls back to the original image. Only the aperture
   // needs to show the moving geometry while the camera is stationary.
   function releasePrint(){
+    gc.clearRect(0,0,w,h);
     stage.style.clipPath='';
     stage.style.pointerEvents='';
     bus.style.visibility='hidden';
@@ -239,14 +244,19 @@ function enter(context){
     const angle=rest+(1.512-rest)*linkage(t/1490);
     fold(angle);
     renderer.shadowMap.needsUpdate=lastFold!==angle||t>=10570;lastFold=angle;
-    gc.clearRect(0,0,w,h);
-    if(t<2700)hand(gc,t,rect.x,rect.y,rect.width);else {gesture.remove();journey.remark.remove()}
+
     sheet.visible=t>=2580;
     if(sheet.visible){
       page.paper.style.visibility='hidden';carry(t);
       sheet.castShadow=t>=10570;
     }
     draw();
+    if(t<2700 || (paintFaces && page && t<7440)){
+      gc.clearRect(0,0,w,h);
+      if(page)paintFaces?.(t);
+      if(t<2700)hand(gc,t,rect.x,rect.y,rect.width);
+    }else gesture.remove();
+    if(t>=2700)journey.remark.remove();
   };
 }
 
@@ -360,4 +370,87 @@ function inside(context){
  journey.collapse=()=>{if(busy)return true;if(!mode)return false;move(0);return true};
  align();animate(performance.now());
  if(journey.keyboard)inspect.focus({preventScroll:true});
+}
+
+// Paint the three flat printed faces at display resolution. All corners
+// come from the actual meshes, including the two folding leaf pivots.
+function coachFaces(ctx,cam,w,h,front,doors,sheet){
+  const pv=new THREE.Matrix4(), projection=new THREE.Matrix4();
+  const clip=V();
+  function face(mesh,texture,z,sw,sh){
+    projection.multiplyMatrices(pv,mesh.matrixWorld);
+    const e=projection.elements;
+    function point(u,v){
+      const x=(u-.5)*sw,y=(.5-v)*sh;
+      const d=e[3]*x+e[7]*y+e[11]*z+e[15];
+      clip.set(x,y,z).applyMatrix4(projection);
+      return {u,v,d,x:(1+clip.x)*w/2,y:(1-clip.y)*h/2};
+    }
+    // Adaptive affine patches keep the perspective error subpixel without
+    // stretching the entire bus to the size of the door close-up.
+    function patch(a,b,c,d,level){
+      // Skip the transparent stairwell, especially once it fills the view.
+      if(mesh===front && a.u>=416/570 && b.u<=460/570 && a.v>=110/285 && c.v<=251/285)return;
+      if(Math.max(a.d,b.d,c.d,d.d)<.02)return;
+      if(Math.min(a.d,b.d,c.d,d.d)>.02){
+        if(Math.max(a.x,b.x,c.x,d.x)<0||Math.min(a.x,b.x,c.x,d.x)>w||
+           Math.max(a.y,b.y,c.y,d.y)<0||Math.min(a.y,b.y,c.y,d.y)>h)return;
+        const dx=b.x-a.x,dy=b.y-a.y,ex=c.x-a.x,ey=c.y-a.y;
+        if(dx*ey-dy*ex<=0)return;
+        const horizontal=Math.hypot(dx,dy)*Math.abs(b.d-a.d)/(b.d+a.d);
+        const vertical=Math.hypot(ex,ey)*Math.abs(c.d-a.d)/(c.d+a.d);
+        const skew=Math.max(Math.abs(a.x+d.x-b.x-c.x),Math.abs(a.y+d.y-b.y-c.y));
+        // Long narrow leaves need more samples on the foreshortened axis.
+        if(level<9 && vertical>Math.max(.5,4*horizontal,skew)){
+          const v=(a.v+c.v)/2,l=point(a.u,v),r=point(b.u,v);
+          patch(a,b,l,r,level+1);patch(l,r,c,d,level+1);return;
+        }
+        if(level<9 && horizontal>Math.max(.5,4*vertical,skew)){
+          const u=(a.u+b.u)/2,l=point(u,a.v),r=point(u,c.v);
+          patch(a,l,c,r,level+1);patch(l,b,r,d,level+1);return;
+        }
+        if(Math.max(horizontal,vertical,skew)<.5||level>=9){
+          const x=a.u*texture.width,y=a.v*texture.height;
+          const width=(b.u-a.u)*texture.width,height=(c.v-a.v)*texture.height;
+          ctx.save();
+          ctx.transform(dx/width,dy/width,ex/height,ey/height,a.x,a.y);
+          const padX=Math.min(.5,width*.5/Math.max(1,Math.hypot(dx,dy)));
+          const padY=Math.min(.5,height*.5/Math.max(1,Math.hypot(ex,ey)));
+          ctx.drawImage(texture,x-padX,y-padY,width+2*padX,height+2*padY,-padX,-padY,width+2*padX,height+2*padY);
+          ctx.restore();
+          return;
+        }
+      }
+      if(level>=9)return;
+      const u=(a.u+b.u)/2,v=(a.v+c.v)/2;
+      const top=point(u,a.v),bottom=point(u,c.v),left=point(a.u,v),right=point(b.u,v),mid=point(u,v);
+      patch(a,top,left,mid,level+1);patch(top,b,mid,right,level+1);
+      patch(left,mid,c,bottom,level+1);patch(mid,right,bottom,d,level+1);
+    }
+    patch(point(0,0),point(1,0),point(0,1),point(1,1),0);
+  }
+  return t=>{
+    if(t>=7440)return;
+    pv.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
+    ctx.save();
+    // The carried sheet is closer to the eye than the exterior paint.
+    if(sheet.visible){
+      const position=sheet.geometry.attributes.position;
+      ctx.beginPath();ctx.rect(0,0,w,h);
+      function vertex(i){
+        clip.fromBufferAttribute(position,i).applyMatrix4(sheet.matrixWorld).applyMatrix4(pv);
+        ctx.lineTo((1+clip.x)*w/2,(1-clip.y)*h/2);
+      }
+      const {widthSegments:n,heightSegments:m}=sheet.geometry.parameters;
+      const stride=n+1;
+      for(let i=0;i<=n;i++)vertex(i);
+      for(let i=1;i<=m;i++)vertex(i*stride+n);
+      for(let i=n-1;i>=0;i--)vertex(m*stride+i);
+      for(let i=m-1;i>=0;i--)vertex(i*stride);
+      ctx.closePath();ctx.clip('evenodd');
+    }
+    if(t>=2410)face(front,front.material.map.image,0,8.96,4.48);
+    for(const door of doors)face(door,door.material[4].map.image,.5,1,1);
+    ctx.restore();
+  };
 }
