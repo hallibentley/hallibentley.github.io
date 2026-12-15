@@ -3,9 +3,9 @@
 html:root.exposed {
   display:block;
   padding:0;
-  height:100dvh;
+  height:var(--trip-height,100dvh);
   min-height:0;
-  overflow:clip;
+  overflow:hidden;
   background:#d9dad7;
 }
 html:root.exposed body {

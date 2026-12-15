@@ -50,7 +50,13 @@ function fittings(scene,part,rod,box,material,pieces){
  }
 
  for(const z of [-1.084,1.084]){
-   for(const y of [1.946,2.22,2.25,2.543])box(y===2.25?al:black,-3.114,y,z,7.11,.012,.028,false);
+   // Stop the curbside window trim at the jambs. Keep the uninterrupted
+   // opposite window and the short forward return beside the windshield.
+   for(const y of [1.946,2.22,2.25,2.543]){
+     const trim=(a,b)=>box(y===2.25?al:black,(a+b)/2,y,z,b-a,.012,.028,false);
+     if(z<0)trim(-6.669,.441);
+     else {trim(-6.669,-.346);trim(.346,.441)}
+   }
    for(let j=0;j<9;j++){
      const x=-.346-j*.723;
      box(al,x,2.24,z,.024,.59,.024,false);

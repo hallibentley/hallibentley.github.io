@@ -20,9 +20,17 @@ async function runPassage(context){
     {duration,fill:'both'});
   journey.animations.push(clock);
   cue(boarding?'boarding':'return',clock,markers);
+  let previous=0;
   function frame(){
     if(!active())return;
-    const ms=duration?Math.min(duration,Number(clock.currentTime)||0):markers.stop;
+    let ms=duration?Math.min(duration,Number(clock.currentTime)||0):markers.stop;
+    // A missed mobile frame must not skip a section of the camera path.
+    // Retain one clock for the walk, door and sheet. Leave seeks alone.
+    if(boarding && journey.keepExterior && duration && clock.playState==='running' && ms-previous>42){
+      ms=previous+42;
+      clock.currentTime=ms;
+    }
+    previous=ms;
     render(boarding?journey.poseTime(ms):ms);
     if(ms>=markers.stop-.1){
       if(boarding){

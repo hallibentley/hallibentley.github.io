@@ -37,7 +37,9 @@
       return;
     } finally { bitmap?.close() }
   }
+  let preparing;
   function reset() {
+    preparing=null;
     if (!trip) return;
     const {scroll, hubs, keyboard, animations, tripFrame} = trip;
     trip.print?.remove();
@@ -64,6 +66,7 @@
     road.append(bus);
     bus.removeAttribute("style");
     root.classList.remove('exposed','rest');
+    root.style.removeProperty('--trip-height');
     scene.removeAttribute('style');
 
     for (const el of [scene.querySelector('header'),scene.querySelector('main'),scene.querySelector('footer')]) el.inert=false;
@@ -71,9 +74,25 @@
     if(keyboard) bus.focus({preventScroll:true});
   }
 
-  function depart(fast, keyboard=false) {
+  async function depart(fast, keyboard=false) {
     if (document.querySelector('dialog[open]')) return;
-    if (trip || (!fast && reduced.matches)) return;
+    if (trip || preparing || (!fast && reduced.matches)) return;
+    // Leave the actual document in flow while resources decode.
+    const request={}, photo=bus.querySelector('img');
+    preparing=request;
+    const native=root.clientWidth<761 || matchMedia('(any-pointer: coarse)').matches;
+    let print;
+    try {
+      [print]=await Promise.all([native?coachPrint(photo):null,penReady,document.fonts.ready,
+        ...[armImage,deck,roomImage,landImage,photo].map(i=>i.decode())]);
+    } catch(error) {
+      if(preparing===request)preparing=null;
+      console.error('Coach preparation failed',error);
+      return;
+    }
+    if(preparing!==request)return;
+    preparing=null;
+    if(document.querySelector('dialog[open]'))return;
     const w=root.clientWidth,h=innerHeight,height=Math.max(h,root.scrollHeight),scroll=scrollY;
     const texture=printTexture(w,height,scroll);
     const bounds=scene.getBoundingClientRect(), pos=bus.getBoundingClientRect();
@@ -83,6 +102,7 @@
       left:bounds.left,top:bounds.top,'measure-frozen':bounds.width,
       'paper-y':bounds.top+scroll,'sheet-w':w,'sheet-h':height
     })) scene.style.setProperty('--'+name,value+'px');
+    root.style.setProperty('--trip-height',height+'px');
     root.classList.add('exposed');
     const size=pos.width, x0=pos.left+size/2, y0=pos.bottom-size*.018;
     const midY=height/2-scroll;
@@ -255,8 +275,6 @@
     const camera=move(scene,frames);
     current.route={w,h,midY,height,restY,finalWidth,center,camera,edgeFrames};
     cue('travel',camera,{brake,stop,frontAt,rearAt});
-    const photo=bus.querySelector('img');
-    const source=small||matchMedia('(any-pointer: coarse)').matches ? coachPrint(photo) : null;
     let paint;
     if(!reduced.matches){
       const makeFlag=art=>cloth(bus,()=>performance.now()/1000,()=>{
@@ -272,14 +290,15 @@
       };
       tick(performance.now());
     }
-    const ready=Promise.all([source,penReady,...[armImage,deck,roomImage,landImage].map(i=>i.decode())]);
     // Measure at the final transform synchronously, before the first paint.
     // Hold the first driving frame until textures and the closed coach are ready.
     const drive=current.animations.slice();
     for(const a of drive){a.pause();a.currentTime=0}
-    ready.then(([print])=>{
-      if(trip!==current)return;
-      for(const a of drive)a.currentTime=a.effect.getTiming().duration;
+    try {
+      // Measure only the coach and turnout at rest. Never seek the live
+      // paper, footer or edge masks to their final keyframes on the first tap.
+      for(const a of drive)if([bus,turnout,lane].includes(a.effect.target))
+        a.currentTime=a.effect.getTiming().duration;
       if(print){
         current.print=print;
         photo.after(print);
@@ -295,7 +314,7 @@
         if(current!==trip)return;
         for(const a of drive)a.play();
       }));
-    },()=>{if(trip===current)reset()});
+    }catch(error){reset();throw error}
     camera.finished.then(()=>{
       if (trip!==current) return;
       root.classList.add('rest');

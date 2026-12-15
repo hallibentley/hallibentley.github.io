@@ -40,9 +40,13 @@ function enter(context){
   const planeQ=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,yaw,0,'YXZ'));
   contact.position.copy(pageHome);contact.position.y=1.650;contact.quaternion.copy(planeQ);
   const hand=interruption(context);
-  const gesture=document.createElement('canvas');gesture.width=w*2;gesture.height=h*2;
+  const mobile=matchMedia('(any-pointer: coarse)').matches || w<761;
+  const density=mobile?renderer.getPixelRatio():2;
+  const gesture=document.createElement('canvas');
+  gesture.width=Math.round(w*density);gesture.height=Math.round(h*density);
   gesture.style.cssText='position:fixed;inset:0;width:'+w+'px;height:'+h+'px;pointer-events:none;z-index:11';
-  root.append(gesture);const gc=gesture.getContext('2d');gc.scale(2,2);
+  root.append(gesture);const gc=gesture.getContext('2d');gc.scale(gesture.width/w,gesture.height/h);
+  const paintFaces=mobile?coachFaces(gc,cam,w,h,front,doors,sheet):null;
   const ramp=(time,a,b)=>glide((time-a)/(b-a));
   const sample=walkingLine(start);
   function pose(t){
@@ -141,7 +145,8 @@ function enter(context){
   function carry(t){
     const pick=ramp(t,2580,3810),place=ramp(t,10700,12200);
     if(!fallen){
-      page.freeze();const initial=cam.clone();pose(0);
+      page.freeze();page.paper.style.visibility='hidden';
+      const initial=cam.clone();pose(0);
       fallen=page.paper.nodes.map(n=>{
         const ray=new THREE.Raycaster();
         ray.setFromCamera(new THREE.Vector2(2*(page.x+n.x)/w-1,1-2*(page.y+n.y)/h),cam);
@@ -196,7 +201,7 @@ function enter(context){
   stage.style.cssText='position:absolute;width:'+w+'px;height:'+h+'px;left:'+(-rect.left)+'px;top:'+(-rect.top)+'px;z-index:0;pointer-events:none';
   // Keep the full-size print and moving pennant on their own during
   // travel. Never shrink the viewport-sized GL surface into a footer link.
-  journey.keepExterior=matchMedia('(any-pointer: coarse)').matches || w<761;
+  journey.keepExterior=mobile;
   if (journey.keepExterior) {
     stage.style.cssText='position:fixed;inset:0;visibility:hidden;pointer-events:none';
     if(stage.parentNode!==root)root.append(stage);
@@ -208,6 +213,7 @@ function enter(context){
   // bitmap decoder falls back to the original image. Only the aperture
   // needs to show the moving geometry while the camera is stationary.
   function releasePrint(){
+    gc.clearRect(0,0,w,h);
     stage.style.clipPath='';
     stage.style.pointerEvents='';
     bus.style.visibility='hidden';
@@ -235,18 +241,31 @@ function enter(context){
     if(journey.releasePrint && t>=2410)releasePrint();
     // Leaves fold against the jambs, independent of the walker.
     if(flag&&t<6700)flag.needsUpdate=true;
+    else if(journey.flagFrame!=null){
+      // The roof is out of frame. Stop the separate fabric pixel loop.
+      cancelAnimationFrame(journey.flagFrame);
+      journey.flagFrame=null;
+    }
     const rest=journey.opening||0;
     const angle=rest+(1.512-rest)*linkage(t/1490);
     fold(angle);
     renderer.shadowMap.needsUpdate=lastFold!==angle||t>=10570;lastFold=angle;
-    gc.clearRect(0,0,w,h);
-    if(t<2700)hand(gc,t,rect.x,rect.y,rect.width);else {gesture.remove();journey.remark.remove()}
+
     sheet.visible=t>=2580;
     if(sheet.visible){
-      page.paper.style.visibility='hidden';carry(t);
+      carry(t);
       sheet.castShadow=t>=10570;
     }
     draw();
+    if(t<2700 || (paintFaces && page && t<7440)){
+      gc.clearRect(0,0,w,h);
+      if(page)paintFaces?.(t);
+      if(t<2700)hand(gc,t,rect.x,rect.y,rect.width);
+    }else if(gesture.isConnected){
+      gesture.remove();
+      gesture.width=gesture.height=0;
+    }
+    if(t>=2700&&journey.remark.isConnected)journey.remark.remove();
   };
 }
 
@@ -360,4 +379,94 @@ function inside(context){
  journey.collapse=()=>{if(busy)return true;if(!mode)return false;move(0);return true};
  align();animate(performance.now());
  if(journey.keyboard)inspect.focus({preventScroll:true});
+}
+
+// Paint the three flat printed faces at display resolution. All corners
+// come from the actual meshes, including the two folding leaf pivots.
+function coachFaces(ctx,cam,w,h,front,doors,sheet){
+  const pv=new THREE.Matrix4(), projection=new THREE.Matrix4();
+  const clip=V(),sx=ctx.canvas.width/w,sy=ctx.canvas.height/h;
+  function face(mesh,texture,z,sw,sh){
+    projection.multiplyMatrices(pv,mesh.matrixWorld);
+    const e=projection.elements;
+    function point(u,v){
+      const x=(u-.5)*sw,y=(.5-v)*sh;
+      const d=e[3]*x+e[7]*y+e[11]*z+e[15];
+      clip.set(x,y,z).applyMatrix4(projection);
+      return {u,v,d,x:(1+clip.x)*w/2,y:(1-clip.y)*h/2};
+    }
+    // Adaptive affine patches keep the perspective error subpixel without
+    // stretching the entire bus to the size of the door close-up.
+    function patch(a,b,c,d,level){
+      if(Math.max(a.d,b.d,c.d,d.d)<.02)return;
+      if(Math.min(a.d,b.d,c.d,d.d)>.02){
+        if(Math.max(a.x,b.x,c.x,d.x)<0||Math.min(a.x,b.x,c.x,d.x)>w||
+           Math.max(a.y,b.y,c.y,d.y)<0||Math.min(a.y,b.y,c.y,d.y)>h)return;
+        const dx=b.x-a.x,dy=b.y-a.y,ex=c.x-a.x,ey=c.y-a.y;
+        if(dx*ey-dy*ex<=0)return;
+        // Fit the affine plane about the patch centre. The mixed term
+        // then contributes only a quarter of the corner-to-corner skew.
+        const ux=d.x-b.x-c.x+a.x,uy=d.y-b.y-c.y+a.y;
+        const hx=Math.hypot(dx,dy)*Math.abs(b.d-a.d)/(b.d+a.d);
+        const vy=Math.hypot(ex,ey)*Math.abs(c.d-a.d)/(c.d+a.d);
+        const skew=Math.hypot(ux,uy);
+        if(level>=9 || (hx+vy+skew)*.25<.5){
+          const x=a.u*texture.width,y=a.v*texture.height;
+          const width=(b.u-a.u)*texture.width,height=(c.v-a.v)*texture.height;
+          ctx.setTransform(sx*(dx+ux/2)/width,sy*(dy+uy/2)/width,
+            sx*(ex+ux/2)/height,sy*(ey+uy/2)/height,sx*(a.x-ux/4),sy*(a.y-uy/4));
+          const padX=Math.min(.5,width*.5/Math.max(1,Math.hypot(dx,dy)));
+          const padY=Math.min(.5,height*.5/Math.max(1,Math.hypot(ex,ey)));
+          ctx.drawImage(texture,x-padX,y-padY,width+2*padX,height+2*padY,-padX,-padY,width+2*padX,height+2*padY);
+          return;
+        }
+        if(vy>hx*3){
+          const v=(a.v+c.v)/2,l=point(a.u,v),r=point(b.u,v);
+          patch(a,b,l,r,level+1);patch(l,r,c,d,level+1);return;
+        }
+        if(hx>vy*3){
+          const u=(a.u+b.u)/2,l=point(u,a.v),r=point(u,c.v);
+          patch(a,l,c,r,level+1);patch(l,b,r,d,level+1);return;
+        }
+      }
+      if(level>=9)return;
+      const u=(a.u+b.u)/2,v=(a.v+c.v)/2;
+      const top=point(u,a.v),bottom=point(u,c.v),left=point(a.u,v),right=point(b.u,v),mid=point(u,v);
+      patch(a,top,left,mid,level+1);patch(top,b,mid,right,level+1);
+      patch(left,mid,c,bottom,level+1);patch(mid,right,bottom,d,level+1);
+    }
+    function region(x,y,r,b){
+      patch(point(x,y),point(r,y),point(x,b),point(r,b),0);
+    }
+    if(mesh!==front)return region(0,0,1,1);
+    // Bound the empty opening exactly before subdividing. Most of the
+    // screen is inside this cutout by the time the camera reaches the steps.
+    const l=416/570,r=460/570,top=110/285,bottom=251/285;
+    region(0,0,l,1);region(r,0,1,1);
+    region(l,0,r,top);region(l,bottom,r,1);
+  }
+  return t=>{
+    if(t>=7440)return;
+    pv.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
+    ctx.save();
+    // The carried sheet is closer to the eye than the exterior paint.
+    if(sheet.visible){
+      const position=sheet.geometry.attributes.position;
+      ctx.beginPath();ctx.rect(0,0,w,h);
+      function vertex(i){
+        clip.fromBufferAttribute(position,i).applyMatrix4(sheet.matrixWorld).applyMatrix4(pv);
+        ctx.lineTo((1+clip.x)*w/2,(1-clip.y)*h/2);
+      }
+      const {widthSegments:n,heightSegments:m}=sheet.geometry.parameters;
+      const stride=n+1;
+      for(let i=0;i<=n;i++)vertex(i);
+      for(let i=1;i<=m;i++)vertex(i*stride+n);
+      for(let i=n-1;i>=0;i--)vertex(m*stride+i);
+      for(let i=m-1;i>=0;i--)vertex(i*stride);
+      ctx.closePath();ctx.clip('evenodd');
+    }
+    if(t>=2410)face(front,front.material.map.image,0,8.96,4.48);
+    for(const door of doors)face(door,door.material[4].map.image,.5,1,1);
+    ctx.restore();
+  };
 }
