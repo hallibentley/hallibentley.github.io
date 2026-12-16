@@ -53,6 +53,17 @@ class Transport{
     g.gain.setValueAtTime(strength,t);g.gain.exponentialRampToValueAtTime(.0001,t+.075);
     src.connect(f).connect(g).connect(c.destination);src.start(t,Math.random()*.5);src.stop(t+.08);
   }
+  // Brief friction from the same noise buffer as the transport, shaped
+  // into a soft scrape and a shorter fold. Independent of the muted tape.
+  rustle(delay,duration){
+    const c=this.ctx,t=c.currentTime+delay;
+    const src=c.createBufferSource(),f=c.createBiquadFilter(),g=c.createGain();
+    src.buffer=this.noise;f.type='bandpass';f.Q.value=.72;
+    f.frequency.setValueAtTime(760,t);f.frequency.linearRampToValueAtTime(2130,t+duration);
+    g.gain.setValueCurveAtTime(new Float32Array([0,.016,.01,.022,.013,.006,0]),t,duration);
+    src.connect(f).connect(g).connect(c.destination);
+    src.start(t,Math.random()*.4,duration);
+  }
   halt(){
     this.pending?.abort();this.pending=null;
     this.pos=this.time;
@@ -114,9 +125,16 @@ class Transport{
     const progress=this.progress,duration=this.duration;
     const coast=this.motor?Math.sign(this.rate)*1.1:this.state==='playing'?.37:0;
     this.connect();this.ctx.resume();this.halt();this.strike();
-    const ms=reduced?0:8400;
+    const ms=reduced?0:10200;
     this.loading={from:this.index,to:i,start:performance.now(),ms,progress,duration,coast};
-    if(ms)for(const at of [.20,.355,.414,.574,.775,.93,.99])this.strike(at*ms/1000,.075);
+    if(ms){
+      for(const [start,span] of [[.035,.465],[.5,.395]]){
+        for(const phase of [0,.21,.695,.925])
+          this.rustle((start+span*phase)*ms/1000,span*.072*ms/1000);
+        for(const phase of [.205,.79])this.strike((start+span*phase)*ms/1000,.045);
+      }
+      for(const time of [.185,.755,.786,.931,.99])this.strike(time*ms/1000,.09);
+    }
     const pack=Math.sqrt(65**2+(150**2-65**2)*progress);
     this.loading.hub=this.hub||0;
     this.hub=(this.loading.hub+(65-pack)*1.34*(duration||36)/36-coast)%(2*Math.PI);
