@@ -13,17 +13,18 @@ function onTable(u,v,height=topY+.005){
 // Inverse-project the favourite print from the landing eye onto the ceiling,
 // side liners, cabinet, table and distant berth. The turn pivots at that eye.
 // After the turn only the lens gate changes for inspecting the machine.
-function saloon(world,w,h,m){
+function saloon(world,w,h,m,renderer){
  const scale=Math.max(w/1528,h/1016);
- const gate=[scale,Math.min(813,1536-w/(2*scale)-2),Math.max(512,Math.min(568,1022-h/(2*scale)))];
+ const gate=w<h&&w<761?[Math.min(w/544,h/1016),717,467]:[scale,Math.min(813,1536-w/(2*scale)-2),Math.max(512,Math.min(568,1022-h/(2*scale)))];
  const base=new THREE.Texture(roomImage);base.colorSpace=THREE.SRGBColorSpace;base.needsUpdate=true;
- const patch=document.createElement('canvas');patch.width=1456;patch.height=860;
+ const patch=document.createElement('canvas');patch.width=1456;patch.height=1180;
  const ctx=patch.getContext('2d');
  const moving=new THREE.CanvasTexture(patch);moving.colorSpace=THREE.SRGBColorSpace;
+ const rack=makeRack(renderer,moving);
  function refresh(){
-   ctx.save();ctx.scale(4,4);ctx.translate(-610,-285);
-   ctx.drawImage(roomImage,0,0);paintShelf(ctx,m);ctx.restore();
-   moving.needsUpdate=true;
+   ctx.save();ctx.scale(4,4);ctx.translate(-610,-225);
+   ctx.drawImage(roomImage,0,0);paintShelf(ctx,m,rack);ctx.restore();
+   moving.needsUpdate=true;rack.render();
  }
  refresh();
  function surface(map,x,y,width,height,cols,rows){
@@ -76,7 +77,7 @@ function saloon(world,w,h,m){
      if(p.y>656.-.022*(p.x-660.) && p.x>left && p.x<right)discard;
    `);
  };
- const face=surface(moving,610,285,364,215,46,27);
+ const face=surface(rack.target.texture,610,225,364,295,46,37);
  face.material.polygonOffset=true;face.material.polygonOffsetFactor=-1;face.material.polygonOffsetUnits=-4;
  // Reuse local stock for edges that were hidden in the original view.
  function stock(x,y,w,h,tint=0xffffff){
@@ -166,7 +167,7 @@ function saloon(world,w,h,m){
  const checks=new THREE.MeshStandardMaterial({map:weave,roughness:1,side:THREE.DoubleSide});
  const curtain=new THREE.Mesh(drape,checks);curtain.receiveShadow=true;world.add(curtain);
  board(-.727,1.855,-.986,.052,1.79,.195,stock(306,394,11,188));
- return {gate,refresh};
+ return {gate,refresh,rack};
 }
 function lensGate(cam,w,h,[s,x,y]){
  cam.fov=Math.atan(h/(2*lens*s))*360/Math.PI;

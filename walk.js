@@ -25,7 +25,7 @@ function enter(context){
   // The first riser is behind the painted sill, never below the coach.
   mask(0,24*8.96/570-1,.694,2);
   batch(world,[...outside,...doors]);
-  const m=new Transport(),{gate,refresh}=saloon(world,w,h,m);
+  const m=new Transport(),{gate,refresh,rack}=saloon(world,w,h,m,renderer);
   let page;
   const print=new THREE.CanvasTexture(context.texture);print.colorSpace=THREE.SRGBColorSpace;
   print.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
@@ -230,7 +230,7 @@ function enter(context){
   const screen=o=>o.clone().project(cam);
   journey.spatial={world,cam,draw,renderer,sheet,gate,refresh,pose,screen,planeQ,sw,sh,m};
   journey.dispose=()=>{
-    gesture.remove();cancelAnimationFrame(journey.spatial.frame);m.close();
+    rack.dispose();gesture.remove();cancelAnimationFrame(journey.spatial.frame);m.close();
     world.traverse(o=>{o.geometry?.dispose();for(const mat of [o.material].flat()){mat?.map?.dispose();mat?.dispose()}});
     exterior.children.forEach(o=>{o.geometry.dispose();o.material.dispose()});Object.values(world.userData.scans).forEach(u=>u.value.dispose());world.userData.stock.dispose();land.dispose();world.environment?.dispose();renderer.dispose();
   };
@@ -315,7 +315,7 @@ function inside(context){
  const room=journey.room=document.createElement('div');
  room.className='room-controls';
  root.append(room);
- const views=[gate,[Math.min(w/378,h/254),787,392]];
+ const views=[gate,[Math.min(w/378,h/292),787,368]];
  for(const v of views.slice(1)){
    v[1]=Math.max(w/2/v[0]+2,Math.min(1534-w/2/v[0],v[1]));
    v[2]=Math.max(h/2/v[0]+2,Math.min(1022-h/2/v[0],v[2]));
@@ -326,10 +326,7 @@ function inside(context){
  // The landing eye and projection stay untouched during free look.
  // YXZ turns around world up first, then pitches around the local right axis.
  const rest=new THREE.Euler().setFromQuaternion(cam.quaternion,'YXZ');
- const initial=w<h && w<761 ? .29 : 0;
  let yaw=0,tilt=0,aimX=0,aimY=0,drag=null,discard=false,last=performance.now();
- let settling=initial&&!reduced?last:null;
- if(reduced)yaw=aimX=initial;
  function gaze(amount=1){
    cam.rotation.set(rest.x+tilt*amount,rest.y+yaw*amount,0,'YXZ');
    cam.updateMatrixWorld();
@@ -340,7 +337,7 @@ function inside(context){
  }
  room.addEventListener('pointerdown',e=>{
    if(mode||busy||!e.isPrimary||e.button!==0)return;
-   discard=false;settling=null;aimX=yaw;aimY=tilt;
+   discard=false;aimX=yaw;aimY=tilt;
    drag={id:e.pointerId,x:e.clientX,y:e.clientY,a:yaw,b:tilt};
    e.target.setPointerCapture(e.pointerId);
  });
@@ -359,7 +356,7 @@ function inside(context){
  },true);
  room.addEventListener('keydown',e=>{
    if(mode||busy||!e.key.startsWith('Arrow'))return;
-   settling=null;e.preventDefault();
+   e.preventDefault();
    aim(aimX+(e.key==='ArrowLeft'? .07:e.key==='ArrowRight'?-.07:0),
        aimY+(e.key==='ArrowUp'? .05:e.key==='ArrowDown'?-.05:0));
  });
@@ -367,19 +364,12 @@ function inside(context){
    const k=reduced?1:1-Math.exp(-Math.max(0,now-last)/48);
    last=now;
    if(mode||busy)return;
-   if(settling!==null){
-     const t=(now-settling)/950;
-     yaw=aimX=initial*glide(t);
-     if(t>=1)settling=null;
-   }else{
-     if(yaw===aimX&&tilt===aimY)return;
-     yaw+=k*(aimX-yaw);tilt+=k*(aimY-tilt);
-     if(Math.abs(yaw-aimX)<.0001)yaw=aimX;
-     if(Math.abs(tilt-aimY)<.0001)tilt=aimY;
-   }
+   if(yaw===aimX&&tilt===aimY)return;
+   yaw+=k*(aimX-yaw);tilt+=k*(aimY-tilt);
+   if(Math.abs(yaw-aimX)<.0001)yaw=aimX;
+   if(Math.abs(tilt-aimY)<.0001)tilt=aimY;
    gaze();align();draw();
  }
- if(initial&&reduced){gaze();draw()}
  const credits=document.createElement('a');
  credits.href='recordings.html';credits.target='_blank';credits.rel='noopener';
  credits.className='tape-credit';credits.textContent='Grateful Dead · noncommercial tapes & credits';
@@ -388,8 +378,8 @@ function inside(context){
  room.addEventListener('keydown',e=>{
    if(e.key!=='Tab')return;
    // Recover the reference framing for keyboard access to offscreen objects.
-   if(!mode&&!busy&&(yaw||tilt||settling!==null)){
-     settling=null;aimX=yaw=aimY=tilt=0;gaze();align();draw();
+   if(!mode&&!busy&&(yaw||tilt)){
+     aimX=yaw=aimY=tilt=0;gaze();align();draw();
    }
    const order=items.map(o=>o.el).filter(el=>!el.hidden);
    if(!credits.hidden)order.push(credits);
@@ -517,7 +507,7 @@ function inside(context){
    // Choose the short turn to the deck even after several full revolutions.
    yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw));
    if(m.inspect){m.inspect=null;refresh()}
-   settling=null;aimX=yaw;aimY=tilt;drag=null;busy=true;align();
+   aimX=yaw;aimY=tilt;drag=null;busy=true;align();
    const start=performance.now(),[s,x,y]=views[mode],home=to===-1;
    const from=cam.position.clone(),q=cam.quaternion.clone(),angle=cam.fov;
    const rel=from.clone().sub(sheet.position).applyQuaternion(q.clone().invert());
