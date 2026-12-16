@@ -109,10 +109,17 @@ class Transport{
   }
   load(i,reduced){
     if(this.loading){this.loading.queue=i;return}
+    if(i===this.index)return this.command('playing');
+    // Capture the outgoing pack before replacing the stream changes duration.
+    const progress=this.progress,duration=this.duration;
+    const coast=this.motor?Math.sign(this.rate)*1.1:this.state==='playing'?.37:0;
     this.connect();this.ctx.resume();this.halt();this.strike();
-    const ms=reduced?0:1450;
-    this.loading={from:this.index,to:i,start:performance.now(),ms};
-    if(ms){this.strike(.44,.19);this.strike(.98,.29);this.strike(1.19)}
+    const ms=reduced?0:8400;
+    this.loading={from:this.index,to:i,start:performance.now(),ms,progress,duration,coast};
+    if(ms)for(const at of [.20,.355,.414,.574,.775,.93,.99])this.strike(at*ms/1000,.075);
+    const pack=Math.sqrt(65**2+(150**2-65**2)*progress);
+    this.loading.hub=this.hub||0;
+    this.hub=(this.loading.hub+(65-pack)*1.34*(duration||36)/36-coast)%(2*Math.PI);
     // Start the selected stream in the initiating gesture for Safari.
     // Keep the leader silent, then cue the first sample after threading.
     this.gain.gain.cancelScheduledValues(this.ctx.currentTime);

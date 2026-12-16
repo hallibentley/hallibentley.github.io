@@ -1,7 +1,7 @@
 function enter(context){
   const {journey,root,bus,turnout}=context;
   const {w,h,midY,height}=journey.route;
-  const rect=bus.querySelector('img').getBoundingClientRect();
+  const rect=journey.route.coach;
   const world=new THREE.Scene(),cam=new THREE.PerspectiveCamera(60,w/h,.016,110);
   const renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'});
   const stage=journey.stage=renderer.domElement;
@@ -90,13 +90,13 @@ function enter(context){
   // coordinates avoid the swimming/stretch at the edges of a coarse UV grid.
   const parked=new THREE.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);
   const backing=new THREE.ShaderMaterial({
-    uniforms:{curbMap:world.userData.scans.curbMap,land:{value:land},parked:{value:parked},size:{value:new THREE.Vector2(w,h)},
+    uniforms:{footprint:{value:1.58/(start.z-1.174)},curbMap:world.userData.scans.curbMap,land:{value:land},parked:{value:parked},size:{value:new THREE.Vector2(w,h)},
       plate:{value:new THREE.Vector4(ref.left,ref.top,ref.width,ref.height)},
       seam:{value:new THREE.Vector2(tile.left,tile.width)}},
     vertexShader:`uniform mat4 parked;varying vec4 photo;varying vec3 groundPoint;
       void main(){vec4 point=modelMatrix*vec4(position,1.);photo=parked*point;groundPoint=point.xyz;
       gl_Position=projectionMatrix*viewMatrix*point;}`,
-    fragmentShader:`varying vec3 groundPoint;uniform sampler2D land,curbMap;uniform vec2 size,seam;uniform vec4 plate;varying vec4 photo;
+    fragmentShader:`uniform float footprint;varying vec3 groundPoint;uniform sampler2D land,curbMap;uniform vec2 size,seam;uniform vec4 plate;varying vec4 photo;
       void main(){
         vec2 px=(.5+.5*photo.xy/photo.w*vec2(1.,-1.))*size;
         vec2 uv=(px-plate.xy)/plate.zw;
@@ -137,6 +137,16 @@ function enter(context){
         }
         gl_FragColor=vec4(mix(original,view,nearCab),1.);
         #include <colorspace_fragment>
+        // Evaluate contact directly in the road material so the mark
+        // cannot depth-fight with asphalt or be lost with the DOM print.
+        if(abs(groundPoint.y)<.001){
+          float dz=(groundPoint.z-1.174)*footprint;
+          float body=length(vec2((groundPoint.x+2.32)/4.57,(dz+.11)/.25));
+          float axle=min(abs(groundPoint.x+4.86),abs(groundPoint.x-1.12));
+          float tyre=length(vec2(axle/.85,(dz+.05)/.165));
+          float shade=(1.-.43*max(0.,1.-body))*(1.-.67*max(0.,1.-tyre));
+          gl_FragColor.rgb=mix(vec3(.09,.085,.065),gl_FragColor.rgb,shade);
+        }
       }`
   });
   const wall=new THREE.Mesh(new THREE.PlaneGeometry(150,96),backing);
@@ -151,16 +161,6 @@ function enter(context){
   // horizon and a continuous road outside the windows once aboard.
   exterior.add(horizon);
   horizon.material.depthWrite=false;horizon.renderOrder=-5;
-  // Ground contact in the same coordinates as the exterior elevation.
-  const pad=document.createElement('canvas');pad.width=pad.height=128;
-  const ctx=pad.getContext('2d'),falloff=ctx.createRadialGradient(64,64,0,64,64,64);
-  falloff.addColorStop(0,'#221912');falloff.addColorStop(1,'rgba(34,25,18,0)');
-  ctx.fillStyle=falloff;ctx.fillRect(0,0,128,128);
-  const shade=new THREE.CanvasTexture(pad);
-  for(const [x,width,z,opacity] of [[-2.42,10,2,.52],[-4.86,1.31,.5,.86],[1.12,1.31,.5,.86]]){
-    const shadow=new THREE.Mesh(new THREE.PlaneGeometry(width,z),new THREE.MeshBasicMaterial({map:shade,transparent:true,opacity,depthWrite:false}));
-    shadow.rotation.x=-Math.PI/2;shadow.position.set(x,.002,1.16);exterior.add(shadow);
-  }
   // The manual clear precedes Three's first scene/background pass. Set its
   // alpha explicitly before the very first draw on the transparent chassis.
   renderer.autoClear=false;
@@ -232,7 +232,7 @@ function enter(context){
   journey.dispose=()=>{
     gesture.remove();cancelAnimationFrame(journey.spatial.frame);m.close();
     world.traverse(o=>{o.geometry?.dispose();for(const mat of [o.material].flat()){mat?.map?.dispose();mat?.dispose()}});
-    exterior.children.forEach(o=>{o.geometry.dispose();o.material.dispose()});Object.values(world.userData.scans).forEach(u=>u.value.dispose());world.userData.stock.dispose();land.dispose();shade.dispose();world.environment?.dispose();renderer.dispose();
+    exterior.children.forEach(o=>{o.geometry.dispose();o.material.dispose()});Object.values(world.userData.scans).forEach(u=>u.value.dispose());world.userData.stock.dispose();land.dispose();world.environment?.dispose();renderer.dispose();
   };
   let lastFold=-1;
   // Carry the real elevation, leaves and stepwell on the travelling chassis.
@@ -398,11 +398,20 @@ function inside(context){
    e.preventDefault();order[(i+(e.shiftKey?-1:1)+order.length)%order.length].focus({preventScroll:true});
  });
  function control(modes,label,x,y,width,size,action,slider=false){
-   const el=document.createElement(slider?'input':'button');
+   const el=document.createElement(slider?'div':'button');
    el.className='hit';el.setAttribute('aria-label',label);
    if(slider){
-     el.type='range';el.min=0;el.max=100;el.value=53;
-     el.oninput=()=>{m.level(el.valueAsNumber/100);dirty=true};
+     // WebKit's native range also seeks horizontally on touch release.
+     // A rotary slider has only one source of pointer input.
+     el.tabIndex=0;el.setAttribute('role','slider');
+     el.setAttribute('aria-valuemin','0');el.setAttribute('aria-valuemax','100');
+     el.setAttribute('aria-valuenow',Math.round(m.volume*100));
+     el.onkeydown=e=>{
+       const delta={ArrowUp:.01,ArrowRight:.01,ArrowDown:-.01,ArrowLeft:-.01,
+         PageUp:.1,PageDown:-.1,Home:-1,End:1}[e.key];
+       if(typeof delta!=='number')return;
+       e.preventDefault();setVolume(m.volume+delta);
+     };
    }else el.onclick=()=>{if(!busy){action();dirty=true}};
    room.append(el);items.push({el,modes,x,y,width,size});return el;
  }
@@ -416,16 +425,39 @@ function inside(context){
     613+keyX(i)*deckScale,290+534*deckScale,112*deckScale,39,()=>{
       status.textContent='';m.command(key).catch(m.error);
     }));
- const dial=control([1],'Volume',613+645*deckScale,290+673*deckScale,38,38,null,true);
+ const dial=control([1],'Volume',613+645*deckScale,290+673*deckScale,45,45,null,true);
+ // The pickup angle is relative. Crossing twelve o'clock or the atan2
+ // seam never seeks to an absolute slider position.
+ function setVolume(value){
+   m.level(value);
+   dial.setAttribute('aria-valuenow',Math.round(m.volume*100));dirty=true;
+ }
+ let grip=null;
  dial.onpointerdown=e=>{
-   e.preventDefault();dial.setPointerCapture(e.pointerId);
-   const initial=m.volume;
-   dial.onpointermove=p=>{
-     m.level(initial+(p.clientX-e.clientX+e.clientY-p.clientY)/132);
-     dial.value=Math.round(m.volume*100);dirty=true;
-   };
+   if(!e.isPrimary||e.button!==0||grip)return;
+   e.preventDefault();e.stopPropagation();
+   const r=dial.getBoundingClientRect();
+   grip={id:e.pointerId,x:r.left+r.width/2,y:r.top+r.height/2};
+   dial.setPointerCapture(e.pointerId);
+   turn(e);
  };
- dial.onlostpointercapture=()=>dial.onpointermove=null;
+ function turn(e){
+   if(!grip||grip.id!==e.pointerId)return;
+   e.preventDefault();e.stopPropagation();
+   const x=e.clientX-grip.x,y=e.clientY-grip.y;
+   if(Math.hypot(x,y)<4){grip.angle=null;return}
+   const a=Math.atan2(y,x);
+   if(grip.angle!=null){
+     const d=a-grip.angle;
+     setVolume(m.volume+Math.atan2(Math.sin(d),Math.cos(d))/4.7);
+   }
+   grip.angle=a;
+ }
+ dial.onpointermove=turn;
+ dial.onpointerup=dial.onpointercancel=dial.onlostpointercapture=e=>{
+   if(grip?.id===e.pointerId)grip=null;
+ };
+ dial.onclick=e=>e.preventDefault();
  const tapes=boxes.map((box,i)=>control([1],tapeLabel(box),898,tapeY(i)+tapeHeight/2,141,tapeHeight,()=>{
     status.textContent='';m.inspect=null;m.load(i,reduced);
  }));
@@ -469,6 +501,7 @@ function inside(context){
        W=zoom*(el===paper?sw*555:width);H=zoom*(el===paper?sh*285:size);
        if(p.z>1||X+W/2<0||X-W/2>w||Y+H/2<0||Y-H/2>h){el.hidden=true;continue}
      }
+     if(el===dial)W=H=Math.max(50,W);
      if(el===back){X=w/2;Y=h/2;W=w;H=h}
      if(tapes.includes(el)){
        const gap=Math.max(24,H);
@@ -546,7 +579,7 @@ function inside(context){
 function coachFaces(ctx,cam,w,h,front,doors,sheet){
   const pv=new THREE.Matrix4(), projection=new THREE.Matrix4();
   const clip=V(),sx=ctx.canvas.width/w,sy=ctx.canvas.height/h;
-  function face(mesh,texture,z,sw,sh){
+  function face(mesh,texture,z,sw,sh,crop={x:0,y:0,width:texture.width,height:texture.height}){
     projection.multiplyMatrices(pv,mesh.matrixWorld);
     const e=projection.elements;
     function point(u,v){
@@ -571,8 +604,8 @@ function coachFaces(ctx,cam,w,h,front,doors,sheet){
         const vy=Math.hypot(ex,ey)*Math.abs(c.d-a.d)/(c.d+a.d);
         const skew=Math.hypot(ux,uy);
         if(level>=9 || (hx+vy+skew)*.25<.5){
-          const x=a.u*texture.width,y=a.v*texture.height;
-          const width=(b.u-a.u)*texture.width,height=(c.v-a.v)*texture.height;
+          const x=crop.x+a.u*crop.width,y=crop.y+a.v*crop.height;
+          const width=(b.u-a.u)*crop.width,height=(c.v-a.v)*crop.height;
           ctx.setTransform(sx*(dx+ux/2)/width,sy*(dy+uy/2)/width,
             sx*(ex+ux/2)/height,sy*(ey+uy/2)/height,sx*(a.x-ux/4),sy*(a.y-uy/4));
           const padX=Math.min(.5,width*.5/Math.max(1,Math.hypot(dx,dy)));
@@ -626,7 +659,11 @@ function coachFaces(ctx,cam,w,h,front,doors,sheet){
       ctx.closePath();ctx.clip('evenodd');
     }
     if(t>=2410)face(front,front.material.map.image,0,8.96,4.48);
-    for(const door of doors)face(door,door.material[4].map.image,.5,1,1);
+    // Sample the full print directly, without rescaling via the leaf canvas.
+    for(const door of doors){
+      const {original,crop}=door.userData;
+      face(door,original,.5,1,1,crop);
+    }
     ctx.restore();
   };
 }

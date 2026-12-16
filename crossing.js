@@ -17,12 +17,18 @@
   // Decode from the original bytes independently of Safari's small footer
   // image cache. Use the same full-resolution pixels for travel and boarding.
   async function coachPrint(img) {
-    if (!window.createImageBitmap) return;
+
     let bitmap;
     try {
       const response=await fetch(img.currentSrc || img.src,{cache:'force-cache'});
       if (!response.ok) return;
-      bitmap=await createImageBitmap(await response.blob());
+      const blob=await response.blob();
+      try{bitmap=await createImageBitmap(blob)}
+      catch{
+        const url=URL.createObjectURL(blob);
+        try{bitmap=new Image();bitmap.src=url;await bitmap.decode()}
+        finally{URL.revokeObjectURL(url)}
+      }
       if (bitmap.width!==img.naturalWidth || bitmap.height!==img.naturalHeight) return;
       const print=document.createElement('canvas');
       print.width=bitmap.width;print.height=bitmap.height;
@@ -35,7 +41,7 @@
     } catch {
       // The already loaded image remains usable offline or on older Safari.
       return;
-    } finally { bitmap?.close() }
+    } finally { bitmap?.close?.() }
   }
   let preparing;
   function reset() {
@@ -290,14 +296,16 @@
       };
       tick(performance.now());
     }
-    // Measure at the final transform synchronously, before the first paint.
+    // The resting elevation is known. Seeking the visible coach to its
+    // endpoint and back can commit a parked frame on the iOS compositor.
+    current.route.coach=new DOMRect(center-finalWidth/2,restY-finalWidth*.482,finalWidth,finalWidth/2);
     // Hold the first driving frame until textures and the closed coach are ready.
     const drive=current.animations.slice();
     for(const a of drive){a.pause();a.currentTime=0}
     try {
-      // Measure only the coach and turnout at rest. Never seek the live
+      // Measure only the covered turnout at rest. Never seek the live
       // paper, footer or edge masks to their final keyframes on the first tap.
-      for(const a of drive)if([bus,turnout,lane].includes(a.effect.target))
+      for(const a of drive)if([turnout,lane].includes(a.effect.target))
         a.currentTime=a.effect.getTiming().duration;
       if(print){
         current.print=print;

@@ -127,6 +127,8 @@ function buildCoach(scene,photo){
     tex.generateMipmaps=false;tex.minFilter=THREE.LinearFilter;
     const o=part(cube,rubber,0,(head+foot)/2,0,half,head-foot,.024);
     o.material=[...Array(4).fill(material(teal)),new THREE.MeshBasicMaterial({map:tex}),material(0x473f37)];
+    o.userData.original=original;
+    o.userData.crop={x:(438-i*22)*density,y:110*density,width:22*density,height:141*density};
     doors.push(o);
   }
   const knuckle=new THREE.Group();scene.add(knuckle);

@@ -131,6 +131,9 @@ const sideFinish=`
         (ray.y*axis.x+abs(ray.z)*axis.y)*.54565)/rangeSide;
     vec2 margin=min(sideUV,1.-sideUV);
     float ink=smoothstep(.0,.085,margin.x)*smoothstep(.0,.145,margin.y);
+    // The side survey includes a wheel in front of the dash. Leave the
+    // underlying materials visible there. The real steering column is 3D.
+    if(!curb)ink*=smoothstep(.94,1.08,length((sideUV-vec2(.623,.251))/vec2(.094,.127)));
     if(ink>0.){
       vec3 scan=curb?texture2D(curbMap,sideUV).rgb:texture2D(driverMap,sideUV).rgb;
       outgoingLight=mix(outgoingLight,scan,ink);
@@ -146,6 +149,8 @@ const cabFinish=`
     vec2 uvCab=.5+vec2(ray.z*.30724,(ray.x*.39860933+ray.y*.91712082)*.41217)/depth;
     vec2 border=min(uvCab,1.-uvCab);
     float ink=smoothstep(.001,.075,border.x)*smoothstep(.006,.125,border.y);
+    // The same foreground wheel enters the lower left of the front scan.
+    ink*=smoothstep(.94,1.08,length((uvCab-vec2(.065,.03))/vec2(.168,.238)));
     if(ink>0.){
       vec3 detail=texture2D(cabMap,uvCab).rgb;
       outgoingLight=mix(outgoingLight,detail,ink);
