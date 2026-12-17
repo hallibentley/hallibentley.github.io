@@ -54,6 +54,11 @@ function saloon(world,w,h,m,renderer){
        distance=lo;
      }
      const p=eye.clone().addScaledVector(ray,distance);
+     // Recess the photographic window to the liner, behind all folds.
+     if(u>1370 && p.z<-.94 && p.y<2.64){
+       const recess=-1.079+.088*THREE.MathUtils.smoothstep(p.y,1.81,2.4);
+       p.copy(eye).addScaledVector(ray,(recess-eye.z)/ray.z);
+     }
      a.setXYZ(i,p.x,p.y,p.z);
    }
    const mesh=new THREE.Mesh(g,new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide}));
@@ -73,6 +78,12 @@ function saloon(world,w,h,m,renderer){
      vec2 p=vec2(vMapUv.x*1536.,(1.-vMapUv.y)*1024.);
      vec2 rim=min(p,vec2(1536.,1024.)-p);
      diffuseColor.a*=smoothstep(0.,48.,rim.x)*smoothstep(0.,p.y>512.?138.:47.,rim.y);
+     // End the rear print along the underside of the painted window rail.
+     // Neither the old red seat nor the photograph of the tabletop belongs
+     // on the wall behind the live table and curtain.
+     float jamb=1143.-.225*(p.y-485.);
+     float sill=482.+.205*max(0.,p.x-1170.);
+     if(p.x>jamb && p.y>sill)discard;
      // Include the original legs and fascia, not just the polished face.
      // Rays through the gaps between the posts now reach the real deck.
      float left=min(652.+.55*(p.y-655.),665.);
@@ -149,24 +160,22 @@ function saloon(world,w,h,m,renderer){
    foot.rotation.x=-Math.PI/2;foot.position.set(p.x,.921,p.z);world.add(foot);
    rail(p,posts[(i+1)%4],.056,.121,1.533,oakSide);
  });
- // Gathered check cloth on the cab side of the post. The fixed fold edges
- // run behind the cushion and the roof hoop, not through the sightline.
- const drape=new THREE.PlaneGeometry(1,1,80,32),pos=drape.attributes.position;
- // Match the driver's-side reveal to the perspective of the edge of the print.
+ // A single gathered panel from the roof bracket to just above the floor.
+ const drape=new THREE.PlaneGeometry(1,1,96,64),pos=drape.attributes.position;
  for(let i=0;i<pos.count;i++){
    const u=pos.getX(i)+.5,v=pos.getY(i)+.5;
-   const depth=.021*Math.sin(30*u+v)+.009*Math.sin(45*u-3*v);
-   const Y=1.075+1.626*v;
-   // The checks hang behind the slab, tucking against the window rail.
-   const Z=-.896+depth+.022*(1-v)-.143*(1-THREE.MathUtils.smoothstep(Y,1.68,2.04));
-   const edge=eye.x-((eye.z-Z)*lens/753+(Y-eye.y)*Math.sin(pitch))/Math.cos(pitch);
-   pos.setXYZ(i,edge*(1-u)-.735*u,Y,Z);
+   const fold=30*u+.36*Math.sin(4*u+v)+.21*v;
+   const hem=.961+.009*Math.sin(fold)+.005*Math.cos(9*u);
+   const Y=hem+(2.656-hem)*v;
+   const depth=.025*Math.sin(fold)+.009*Math.sin(2*fold+.4);
+   // Furthest tabletop corner is at z = -.963. Keep every fold behind it.
+   const turn=v===0?-.006:v<.02?.003:0;
+   const Z=-1.032+turn+depth*(1-.84*THREE.MathUtils.smoothstep(Y,2.55,2.65))+.092*THREE.MathUtils.smoothstep(Y,1.72,2.57);
+   pos.setXYZ(i,-1.84+1.105*u+.009*Math.sin(v*5)*(1-u),Y,Z);
  }
  drape.computeVertexNormals();
- // Continue the driver's wool curtain around the partition. Reserve
- // the uninterrupted strip above the tabletop and inside the walnut post.
  const weave=world.userData.scans.driverMap.value.clone();
- weave.repeat.set(.218,.50);weave.offset.set(.03,.341);weave.needsUpdate=true;
+ weave.repeat.set(.178,.537);weave.offset.set(.107,.31);weave.needsUpdate=true;
  const checks=new THREE.MeshStandardMaterial({map:weave,roughness:1,side:THREE.DoubleSide});
  const curtain=new THREE.Mesh(drape,checks);curtain.receiveShadow=true;world.add(curtain);
  board(-.727,1.855,-.986,.052,1.79,.195,stock(306,394,11,188));

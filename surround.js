@@ -65,7 +65,7 @@ function completeCoach(part,box,rod){
      for(const y of [1.948,2.526])rod(bronze,[x,y,z],[x,y,z-side*.013],.006);
    }
  }
- rod(bronze,[-1.52,2.651,-.94],[-.681,2.651,-.94],.014);
+ rod(bronze,[-1.855,2.66,-.94],[-.72,2.66,-.94],.014);
  // Close the narrow deck gap up to the couch without covering the stair cut.
  box(0x503023,-1.973,.87,.545,3.254,.093,.051);
  // Cab header, gasket returns, windshield wipers and interior mirror.
@@ -151,6 +151,7 @@ const sideFinish=`
     }
     // The side survey includes a wheel in front of the dash. Leave the
     // underlying materials visible there. The real steering column is 3D.
+    if(!curb && pointM.x<-.74 && pointM.z<-.86 && pointM.y>2.64) ink=0.;
     if(!curb)ink*=smoothstep(.94,1.08,length((sideUV-vec2(.623,.251))/vec2(.094,.127)));
     if(ink>0.){
       vec3 scan=curb?texture2D(curbMap,sideUV).rgb:texture2D(driverMap,sideUV).rgb;
