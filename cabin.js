@@ -84,9 +84,10 @@ function saloon(world,w,h,m,renderer){
      // End the rear print along the underside of the painted window rail.
      // Neither the old red seat nor the photograph of the tabletop belongs
      // on the wall behind the live table and curtain.
-     float jamb=1143.-.225*(p.y-485.);
-     float sill=482.+.205*max(0.,p.x-1170.);
+     float jamb=1136.-.169*(p.y-485.);
+     float sill=479.+.210*(p.x-1170.);
      if(p.x>jamb && p.y>sill)discard;
+     if(p.x>jamb && p.y>sill-3.)diffuseColor.rgb*=.56;
      // Include the original legs and fascia, not just the polished face.
      // Rays through the gaps between the posts now reach the real deck.
      float left=min(652.+.55*(p.y-655.),665.);
@@ -163,6 +164,21 @@ function saloon(world,w,h,m,renderer){
    foot.rotation.x=-Math.PI/2;foot.position.set(p.x,.921,p.z);world.add(foot);
    rail(p,posts[(i+1)%4],.056,.121,1.533,oakSide);
  });
+ // Return the exposed liner to the plane of the wall. The facing ends
+ // behind the gathered cloth and under the existing photographed rail.
+ const enamel=world.userData.stock.clone();
+ enamel.repeat.set(.447,.40);enamel.offset.set(.525,.055);enamel.needsUpdate=true;
+ const facing=new THREE.MeshBasicMaterial({map:enamel,color:0x9a9baa});
+ facing.onBeforeCompile=shader=>{
+   shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
+    #include <map_fragment>
+    vec2 q=(vMapUv-vec2(.525,.055))/vec2(.447,.40);
+    float joint=abs(q.x-.45);
+    float contact=.4*exp(-q.y*6.)+.32*smoothstep(.82,1.,q.x);
+    diffuseColor.rgb*=(.67+.48*q.y)*(1.-contact)*(1.-.45*exp(-joint*240.));
+   `);
+ };
+ board(-2.678,1.488,-1.083,1.756,1.136,.030,facing);
  // A single gathered panel from the roof bracket to just above the floor.
  const drape=new THREE.PlaneGeometry(1,1,96,64),pos=drape.attributes.position;
  for(let i=0;i<pos.count;i++){

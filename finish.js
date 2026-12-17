@@ -47,7 +47,6 @@ function finishes(scene,land){
          vec2 st=.5*quadrant+.006+.488*abs(2.*fract(tiled*.5)-1.);
          vec3 scan=texture2D(stockMap,st).rgb;
          float occ=1.-.32*exp(-12.*abs(1.08-abs(p.z)))-.15*exp(-15.*abs(p.x-.39));
-         if(tile==4. && p.z< -1.09 && p.x< -1.4 && p.x> -3.55 && p.y<1.91)occ*=2.15;
          if(tile==5.)diffuseColor.rgb*=.60+scan.r*2.;
          else diffuseColor.rgb=scan*occ*(tile==4.?.76:tile==3.?1.35:tile==1.?1.45:.98);
          if(tile==2.||tile==4.) diffuseColor.rgb*=1.-.25*exp(-75.*abs(mod(p.x-.362+.3615,.723)-.3615));
