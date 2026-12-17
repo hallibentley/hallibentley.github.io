@@ -139,14 +139,25 @@ const sideFinish=`
       if(tile==1. && pointM.z>.94 && pointM.y>1.391){
         outgoingLight*=.4+.6*smoothstep(1.384,1.448,pointM.y);
       }
-      if(tile==1. && pointM.y<=1.391 && pointM.z>.52){
+      if(timberFace(ray)){
+        // The printed seat stops at its piping. Resolve the visible support
+        // on the same timber face as the near end, not the cropped fabric.
+        vec3 base=vec3(-.315,2.51,.055)+ray*(.518/ray.z);
+        // One board between the two surveyed edges, with a recessed lip.
+        vec2 p=leftPixels(ray);
+        float v=clamp((p.x-pipingX(p.y))/max(1.,supportWidth(p.y)),0.,1.);
+        vec2 grain=vec2(base.x,1.155-.086*v)*.78;
+        vec2 woodUV=vec2(.006)+.488*abs(2.*fract(grain*.5)-1.);
+        outgoingLight=texture2D(stockMap,woodUV).rgb*.50*(.42+.58*smoothstep(.0,.19,v))*(1.-.65*smoothstep(.72,1.,v));
+        ink=0.;
+      }else if(tile==1. && pointM.y<=1.391 && pointM.z>.52){
         // Use the clean interior of the existing seat photograph in metres.
         float drop=max(0.,1.388-pointM.y);
-        vec2 cloth=vec2(949.+(-pointM.x-.446-drop*.43)*553.,
-                         851.+(.95-pointM.z+drop*.82)*425.);
+        vec2 cloth=vec2(950.+min(-pointM.x-.446-drop*.55,.836)*546.,
+                         850.+(.95-pointM.z+drop*.82)*421.);
         vec3 seatInk=texture2D(curbMap,vec2(cloth.x/1453.,1.-cloth.y/1083.)).rgb;
         float roll=(.68+.32*smoothstep(.0,.013,abs(pointM.x+1.281)))*smoothstep(1.27,1.39,pointM.y);
-        outgoingLight=seatInk*1.08*(.42+.58*roll)*(1.-.48*smoothstep(.88,.964,pointM.z));
+        outgoingLight=seatInk*1.02*(.42+.58*roll)*(1.-.48*smoothstep(.88,.964,pointM.z));
       }
     }
     // The side survey includes a wheel in front of the dash. Leave the
@@ -194,24 +205,33 @@ bool newDeck(vec3 r){
  vec2 p=deckPoint(r);
  return p.x>boardEnd(p.y) && p.y<.57 && p.y>-.32;
 }
+// Fixed-eye projection shared by the liner, fabric and exposed wood.
+vec2 leftPixels(vec3 r){
+ float q=(r.z-r.x)*.70710678;
+ float depth=q*.961261696-r.y*.275637356;
+ if(depth<=0.)return vec2(-1.);
+ return vec2(724.,543.)+775.484/depth*vec2((-r.x-r.z)*.70710678,-r.y*.961261696-q*.275637356);
+}
+float pipingX(float y){return 904.+.306*(1086.-y);}
+float supportWidth(float y){return (y-719.)*.204;}
+bool timberFace(vec3 r){
+ if(r.z<=0. || r.y>=0.)return false;
+ vec2 p=leftPixels(r);
+ float edge=pipingX(p.y);
+ return p.y>719. && p.y<=1086. && p.x>edge && p.x<edge+supportWidth(p.y) && deckPoint(r).y>=.57;
+}
 void printLeft(vec3 ray,inout vec3 light,inout float alpha){
- float axial=(ray.z-ray.x)*.70710678;
- float d=axial*.961261696-ray.y*.275637356;
- if(d<=0.0 || ray.z<.0 || newDeck(ray))return;
- // Timber below the rounded cushion is not part of the aisle photograph.
- if(ray.z>0. && deckPoint(ray).y>.57 && ray.y<0.){
-   vec2 plinth=deckPoint(ray);
-   if(plinth.y<.575+.133*clamp((plinth.x+1.76)/.39,0.,1.) && plinth.x> -1.76)return;
- }
- vec2 p=vec2(724.,543.)+775.484/d*vec2((-ray.x-ray.z)*.70710678,-ray.y*.961261696-axial*.275637356);
+ if(ray.z<0. || newDeck(ray) || timberFace(ray))return;
+ vec2 p=leftPixels(ray);
  if(p.y<0. || p.y>1086. || p.x<0. || p.x>1165.)return;
  // Register the last visible section to the actual cushion roll.
  // The bottom of the return meets the plinth at z=.532, y=1.262.
- float rollX=724.+775.484*(.961261696-.477*1.414214/1.248*.275637356)
-                +(.275637356+.477*1.414214/1.248*.961261696)*(543.-p.y);
- float edgeX=858.+.43*(1086.-p.y);
- float nearCut=clamp((p.y-785.)/290.,0.,1.);
- p.x-=(rollX-edgeX)*nearCut*clamp((p.x-530.)/(rollX-530.),0.,1.);
+ float rollX=pipingX(p.y);
+ float edgeX=850.+.438*(1086.-p.y);
+ float nearCut=smoothstep(676.,781.,p.y);
+ float origin=500.+.87*(1086.-p.y);
+ if(p.x>origin && p.y>676. && p.x<=rollX+2.)
+   p.x-=(rollX-edgeX+3.)*nearCut*clamp((p.x-origin)/(rollX-origin),0.,1.);
  // Follow the curtain and guitar, then turn along the lit aisle.
  float edge=948.-.105*(p.y-300.);
  edge=min(edge,975.);
@@ -226,6 +246,7 @@ void printLeft(vec3 ray,inout vec3 light,inout float alpha){
    inside=1.-smoothstep(end-2.,end+1.,p.x);
  }
  if(p.y>990. && p.x<500.)inside*=1.-smoothstep(1028.,1086.,p.y);
+ if(p.y>690. && p.x>720. && p.x<edgeX && p.x>jamb)inside=1.;
  if(inside<=0.)return;
  vec2 uv=vec2(p.x/1448.,1.-p.y/1086.);
  light=mix(light,texture2D(leftMap,uv).rgb,inside);
