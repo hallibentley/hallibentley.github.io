@@ -1,5 +1,5 @@
 const roomImage=new Image(),landImage=new Image();
-roomImage.src='assets/dinette.jpg?v=threshold1';landImage.src='assets/turnout.png';
+roomImage.src='assets/dinette-shelves.png';landImage.src='assets/turnout.png';
 const landTexture=new THREE.Texture(landImage);
 landTexture.repeat.set(5,1);landTexture.wrapS=THREE.MirroredRepeatWrapping;landTexture.colorSpace=THREE.SRGBColorSpace;
 const eye=V(-.315,2.51,.055),pitch=-.255,lens=1024;
