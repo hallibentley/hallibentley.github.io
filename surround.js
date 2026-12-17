@@ -25,7 +25,7 @@ function completeCoach(part,box,rod){
    box(oak,x,1.091,side*.828,l,.342,.51);
    box(bronze,x,1.224,side*.567,l,.025,.022);
    if(side===1&&b>-.5){
-     const seam=-1.595;
+     const seam=-1.281;
      cushion((a+seam)/2,1.326,side*.814,seam-a,.128,.564);
      cushion((seam+b)/2,1.326,side*.814,b-seam,.128,.564);
    }else cushion(x,1.326,side*.814,l,.128,.564);
@@ -142,11 +142,11 @@ const sideFinish=`
       if(tile==1. && pointM.y<=1.391 && pointM.z>.52){
         // Use the clean interior of the existing seat photograph in metres.
         float drop=max(0.,1.388-pointM.y);
-        vec2 cloth=vec2(949.+(-pointM.x-.446-drop*.43)*485.,
-                         853.+(.95-pointM.z+drop*.88)*404.);
+        vec2 cloth=vec2(949.+(-pointM.x-.446-drop*.43)*553.,
+                         851.+(.95-pointM.z+drop*.82)*425.);
         vec3 seatInk=texture2D(curbMap,vec2(cloth.x/1453.,1.-cloth.y/1083.)).rgb;
-        float roll=smoothstep(1.27,1.39,pointM.y);
-        outgoingLight=seatInk*(.42+.58*roll)*(1.-.48*smoothstep(.88,.964,pointM.z));
+        float roll=(.68+.32*smoothstep(.0,.013,abs(pointM.x+1.281)))*smoothstep(1.27,1.39,pointM.y);
+        outgoingLight=seatInk*1.08*(.42+.58*roll)*(1.-.48*smoothstep(.88,.964,pointM.z));
       }
     }
     // The side survey includes a wheel in front of the dash. Leave the
@@ -190,6 +190,13 @@ void printLeft(vec3 ray,inout vec3 light,inout float alpha){
  if(d<=0.0 || ray.z<.0)return;
  vec2 p=vec2(724.,543.)+775.484/d*vec2((-ray.x-ray.z)*.70710678,-ray.y*.961261696-axial*.275637356);
  if(p.y<0. || p.y>1086. || p.x<0. || p.x>1165.)return;
+ // Register the last visible section to the actual cushion roll.
+ // The bottom of the return meets the plinth at z=.532, y=1.262.
+ float rollX=724.+775.484*(.961261696-.477*1.414214/1.248*.275637356)
+                +(.275637356+.477*1.414214/1.248*.961261696)*(543.-p.y);
+ float edgeX=858.+.43*(1086.-p.y);
+ float nearCut=clamp((p.y-785.)/290.,0.,1.);
+ p.x-=(rollX-edgeX)*nearCut*clamp((p.x-530.)/(rollX-530.),0.,1.);
  // Follow the curtain and guitar, then turn along the lit aisle.
  float edge=948.-.105*(p.y-300.);
  edge=min(edge,975.);
@@ -197,12 +204,13 @@ void printLeft(vec3 ray,inout vec3 light,inout float alpha){
  edge+=116.*smoothstep(654.,925.,p.y);
  float jamb=max(2.,.148*(p.y-297.)+24.);
  float inside=smoothstep(jamb,jamb+9.,p.x)*smoothstep(0.,78.,p.y)
-   *(1.-smoothstep(1028.,1086.,p.y))*(1.-smoothstep(edge-mix(18.,110.,smoothstep(750.,908.,p.y)),edge,p.x));
+   *(1.-smoothstep(edge-mix(18.,110.,smoothstep(750.,908.,p.y)),edge,p.x));
  // Terminate on the piping before the guitar, not across its edge.
  if(p.y>535. && p.y<654. && p.x>868.){
    float end=909.-.0025*(p.y-589.)*(p.y-589.)+113.*smoothstep(632.,652.,p.y);
    inside=1.-smoothstep(end-2.,end+1.,p.x);
  }
+ if(p.y>990. && p.x<500.)inside*=1.-smoothstep(1028.,1086.,p.y);
  if(inside<=0.)return;
  vec2 uv=vec2(p.x/1448.,1.-p.y/1086.);
  light=mix(light,texture2D(leftMap,uv).rgb,inside);

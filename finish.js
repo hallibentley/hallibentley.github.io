@@ -99,7 +99,7 @@ function finishes(scene,land){
        shade*=1.-.59*exp(-abs(p.y-.927)*34.-abs(abs(p.z)-.56)*11.);
        reflectedLight.indirectDiffuse*=max(.13,shade);
        reflectedLight.indirectSpecular*=max(.25,shade);
-     `).replace('#include <opaque_fragment>',cabFinish+'printLeft(ray,outgoingLight,diffuseColor.a);\n#include <opaque_fragment>');
+     `).replace('#include <opaque_fragment>',cabFinish+'if(!(tile==1. && pointM.z>.52 && pointM.x> -1.281 && pointM.y<1.392))printLeft(ray,outgoingLight,diffuseColor.a);\n#include <opaque_fragment>');
    };
  });
 }
