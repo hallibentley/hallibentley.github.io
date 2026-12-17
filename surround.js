@@ -24,7 +24,7 @@ function completeCoach(part,box,rod){
    const x=(a+b)/2,l=b-a;
    box(oak,x,1.091,side*.828,l,.342,.51);
    box(bronze,x,1.224,side*.567,l,.025,.022);
-   if(b===-.71){
+   if(side===1&&b>-.5){
      const seam=-1.595;
      cushion((a+seam)/2,1.326,side*.814,seam-a,.128,.564);
      cushion((seam+b)/2,1.326,side*.814,b-seam,.128,.564);
@@ -32,7 +32,7 @@ function completeCoach(part,box,rod){
    cushion(x,1.594,side*1.028,l,.5,.126,side*.09);
    for(const u of [a+.03,b-.03])box(oak,u,1.09,side*.565,.052,.33,.023);
  }
- bench(-6.064,-3.58,1);bench(-3.55,-.71,1);bench(-6.064,-3.58,-1);
+ bench(-6.064,-3.58,1);bench(-3.55,-.446,1);bench(-6.064,-3.58,-1);
  box(oak,-6.35,1.09,0,.547,.34,2.15);
  cushion(-6.35,1.326,0,.57,.128,2.16);
  // Transverse berth and the timber kick at the end of the aisle.
@@ -65,12 +65,9 @@ function completeCoach(part,box,rod){
      for(const y of [1.948,2.526])rod(bronze,[x,y,z],[x,y,z-side*.013],.006);
    }
  }
- // Join the near side panel to the original projected rear glazing.
- box(oak,-1.695,2.233,1.038,.095,.686,.08);
- box(bronze,-1.656,2.229,.993,.022,.669,.022);
  rod(bronze,[-1.52,2.651,-.94],[-.681,2.651,-.94],.014);
- // Low brass joint on the original aisle-board break.
- box(bronze,-2.125,.924,.045,.027,.008,1.0);
+ // Close the narrow deck gap up to the couch without covering the stair cut.
+ box(0x503023,-1.973,.87,.545,3.254,.093,.051);
  // Cab header, gasket returns, windshield wipers and interior mirror.
  box(oak,.375,2.547,0,.052,.074,2.187);
  box(trim,.377,2.08,0,.024,.89,.035);
@@ -129,6 +126,12 @@ const sideFinish=`
   if(rangeSide>.01){
     vec2 sideUV=.5+vec2((curb?-ray.x:ray.x)*.40677,
         (ray.y*axis.x+abs(ray.z)*axis.y)*.54565)/rangeSide;
+    // The near end in the new plate is closer to the entry. Register the
+    // existing return below the crop, tapering to zero at the doorway.
+    if(curb){
+      float reach=smoothstep(.502,.524,sideUV.x)*(1.-smoothstep(.525,.70,sideUV.x));
+      sideUV.x+=mix(.077,.091,smoothstep(.19,.30,sideUV.y))*reach*(1.-smoothstep(.29,.46,sideUV.y));
+    }
     vec2 margin=min(sideUV,1.-sideUV);
     float ink=smoothstep(.0,.085,margin.x)*smoothstep(.0,.145,margin.y);
     // The side survey includes a wheel in front of the dash. Leave the
@@ -157,4 +160,31 @@ const cabFinish=`
       diffuseColor.a=mix(diffuseColor.a,1.,ink);
     }
   }
+`;
+
+// One stationary survey shared by the photographic liner and the existing shell.
+// Pixels are in the supplied 1448 x 1086 plate, measured from the upper left.
+const leftImage=new Image();
+leftImage.src='assets/left135.png';
+const leftPlate=`
+uniform sampler2D leftMap;
+void printLeft(vec3 ray,inout vec3 light,inout float alpha){
+ float axial=(ray.z-ray.x)*.70710678;
+ float d=axial*.961261696-ray.y*.275637356;
+ if(d<=0.0 || ray.z<.0)return;
+ vec2 p=vec2(724.,543.)+775.484/d*vec2((-ray.x-ray.z)*.70710678,-ray.y*.961261696-axial*.275637356);
+ if(p.y<0. || p.y>1086. || p.x<0. || p.x>1165.)return;
+ // Follow the curtain and guitar, then turn along the lit aisle.
+ float edge=948.-.105*(p.y-300.);
+ edge=min(edge,975.);
+ edge+=117.*smoothstep(608.,659.,p.y);
+ edge+=116.*smoothstep(654.,925.,p.y);
+ float jamb=max(2.,.148*(p.y-297.)+24.);
+ float inside=smoothstep(jamb,jamb+9.,p.x)*smoothstep(0.,78.,p.y)
+   *(1.-smoothstep(1028.,1086.,p.y))*(1.-smoothstep(edge-mix(18.,110.,smoothstep(750.,908.,p.y)),edge,p.x));
+ if(inside<=0.)return;
+ vec2 uv=vec2(p.x/1448.,1.-p.y/1086.);
+ light=mix(light,texture2D(leftMap,uv).rgb,inside);
+ alpha=mix(alpha,1.,inside);
+}
 `;

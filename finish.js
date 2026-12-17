@@ -14,7 +14,7 @@ function finishes(scene,land){
  stock.anisotropy=2;
  scene.userData.stock=stock;
  const scans=scene.userData.scans={};
- for(const [name,image] of Object.entries({cabMap:cabImage,curbMap:curbImage,driverMap:driverImage})){
+ for(const [name,image] of Object.entries({leftMap:leftImage,cabMap:cabImage,curbMap:curbImage,driverMap:driverImage})){
    const map=new THREE.Texture(image);map.colorSpace=THREE.SRGBColorSpace;
    map.needsUpdate=true;map.anisotropy=2;scans[name]={value:map};
  }
@@ -35,7 +35,7 @@ function finishes(scene,land){
      s.uniforms.tile={value:tile};
      s.uniforms.fibre={value:noise};
      s.vertexShader='varying vec3 pointM;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\npointM=(modelMatrix*vec4(position,1.)).xyz;');
-     s.fragmentShader='varying vec3 pointM; uniform sampler2D fibre,stockMap,cabMap,curbMap,driverMap;uniform float tile;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
+     s.fragmentShader=leftPlate+'varying vec3 pointM; uniform sampler2D fibre,stockMap,cabMap,curbMap,driverMap;uniform float tile;\n'+s.fragmentShader.replace('#include <roughnessmap_fragment>',`
        #include <roughnessmap_fragment>
        vec3 p=pointM;
        if(tile>.5){
@@ -98,7 +98,7 @@ function finishes(scene,land){
        shade*=1.-.59*exp(-abs(p.y-.927)*34.-abs(abs(p.z)-.56)*11.);
        reflectedLight.indirectDiffuse*=max(.13,shade);
        reflectedLight.indirectSpecular*=max(.25,shade);
-     `).replace('#include <opaque_fragment>',cabFinish+'\n#include <opaque_fragment>');
+     `).replace('#include <opaque_fragment>',cabFinish+'printLeft(ray,outgoingLight,diffuseColor.a);\n#include <opaque_fragment>');
    };
  });
 }

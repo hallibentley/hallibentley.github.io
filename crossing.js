@@ -90,7 +90,7 @@
     let print;
     try {
       [print]=await Promise.all([native?coachPrint(photo):null,penReady,document.fonts.ready,
-        ...[armImage,deck,driverImage,curbImage,cabImage,stockImage,roomImage,landImage,photo].map(i=>i.decode())]);
+        ...[armImage,deck,driverImage,curbImage,leftImage,cabImage,stockImage,roomImage,landImage,photo].map(i=>i.decode())]);
     } catch(error) {
       if(preparing===request)preparing=null;
       console.error('Coach preparation failed',error);

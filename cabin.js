@@ -65,6 +65,9 @@ function saloon(world,w,h,m,renderer){
  lining.material.transparent=true;
  lining.renderOrder=-2;
  lining.material.onBeforeCompile=shader=>{
+   shader.uniforms.leftMap=world.userData.scans.leftMap;
+   shader.vertexShader="varying vec3 linerRay;\n"+shader.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nlinerRay=position-vec3(-.315,2.51,.055);");
+   shader.fragmentShader=leftPlate+"varying vec3 linerRay;\n"+shader.fragmentShader.replace("#include <opaque_fragment>","printLeft(linerRay,outgoingLight,diffuseColor.a);\n#include <opaque_fragment>");
    shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`
      #include <map_fragment>
      vec2 p=vec2(vMapUv.x*1536.,(1.-vMapUv.y)*1024.);
