@@ -67,7 +67,7 @@ function completeCoach(part,box,rod){
  }
  rod(bronze,[-1.855,2.66,-.94],[-.72,2.66,-.94],.014);
  // Close the narrow deck gap up to the couch without covering the stair cut.
- box(0x503023,-1.973,.87,.545,3.254,.093,.051);
+ box(oak,-3.538,.87,.545,6.384,.10,.05);
  // Cab header, gasket returns, windshield wipers and interior mirror.
  box(oak,.375,2.547,0,.052,.074,2.187);
  box(trim,.377,2.08,0,.024,.89,.035);
@@ -184,10 +184,25 @@ const leftImage=new Image();
 leftImage.src='assets/left135.png';
 const leftPlate=`
 uniform sampler2D leftMap;
+// Both projections terminate on the same deck cuts in metres.
+vec2 deckPoint(vec3 r){return vec2(-.315,.055)+r.xz*(-1.59/min(r.y,-.001));}
+float boardEnd(float z){
+ return z>.382?-1.76:z>.246?-1.91:z>.114?-1.82:z>-.114?-2.03:-2.16;
+}
+bool newDeck(vec3 r){
+ if(r.y>=0.)return false;
+ vec2 p=deckPoint(r);
+ return p.x>boardEnd(p.y) && p.y<.57 && p.y>-.32;
+}
 void printLeft(vec3 ray,inout vec3 light,inout float alpha){
  float axial=(ray.z-ray.x)*.70710678;
  float d=axial*.961261696-ray.y*.275637356;
- if(d<=0.0 || ray.z<.0)return;
+ if(d<=0.0 || ray.z<.0 || newDeck(ray))return;
+ // Timber below the rounded cushion is not part of the aisle photograph.
+ if(ray.z>0. && deckPoint(ray).y>.57 && ray.y<0.){
+   vec2 plinth=deckPoint(ray);
+   if(plinth.y<.575+.133*clamp((plinth.x+1.76)/.39,0.,1.) && plinth.x> -1.76)return;
+ }
  vec2 p=vec2(724.,543.)+775.484/d*vec2((-ray.x-ray.z)*.70710678,-ray.y*.961261696-axial*.275637356);
  if(p.y<0. || p.y>1086. || p.x<0. || p.x>1165.)return;
  // Register the last visible section to the actual cushion roll.

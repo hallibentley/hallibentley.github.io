@@ -35,7 +35,14 @@ function buildCoach(scene,photo){
   // Datum: 438 of 570 survey pixels at the door centre; road at row 275.
   const k=8.96/570,half=22*k,head=165*k,foot=24*k;
   const roof=[],outside=[];
-  box(timber,-3.125,.868,-.325,7.21,.096,1.69);
+  // Split the walking deck on the photographed plank grooves. Each front
+  // board butts against a rear piece at the cut used by the photo liner.
+  box(timber,-3.125,.87,-.708,7.21,.10,.924);
+  for(const [lo,hi,end] of [[-.246,-.114,-2.16],[-.114,.114,-2.03],[.114,.246,-1.82],[.246,.382,-1.91],[.382,.52,-1.76]]){
+    const z=(lo+hi)/2;
+    box(timber,(end-6.73)/2,.87,z,end+6.73,.10,hi-lo);
+    box(timber,(end+.48)/2,.87,z,.48-end,.10,hi-lo);
+  }
   box(timber,-3.365-half/2,.87,.87,6.73-half,.1,.60);
   box(timber,(.48+half)/2,.87,.87,.48-half,.10,.60);
   for(let i=0;i<3;i++){

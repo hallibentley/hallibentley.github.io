@@ -97,6 +97,10 @@ function finishes(scene,land){
        shade*=1.-.71*exp(-abs(p.y-1.40)*19.-abs(p.x-.263)*18.);
        shade*=1.-.55*exp(-abs(p.y-1.69)*24.-abs(p.x-.396)*18.);
        shade*=1.-.59*exp(-abs(p.y-.927)*34.-abs(abs(p.z)-.56)*11.);
+       if(abs(p.y-.92)<.001 && p.x< -1.45 && p.x> -2.20 && p.z<.57 && p.z>-.246){
+         float joint=abs(p.x-boardEnd(p.z));
+         shade*=.32+.68*smoothstep(.001,.008,joint);
+       }
        reflectedLight.indirectDiffuse*=max(.13,shade);
        reflectedLight.indirectSpecular*=max(.25,shade);
      `).replace('#include <opaque_fragment>',cabFinish+'if(!(tile==1. && pointM.z>.52 && pointM.x> -1.281 && pointM.y<1.392))printLeft(ray,outgoingLight,diffuseColor.a);\n#include <opaque_fragment>');

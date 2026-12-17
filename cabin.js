@@ -78,6 +78,9 @@ function saloon(world,w,h,m,renderer){
      vec2 p=vec2(vMapUv.x*1536.,(1.-vMapUv.y)*1024.);
      vec2 rim=min(p,vec2(1536.,1024.)-p);
      diffuseColor.a*=smoothstep(0.,48.,rim.x)*smoothstep(0.,p.y>512.?138.:47.,rim.y);
+     if(newDeck(linerRay))discard;
+     vec2 floorHit=deckPoint(linerRay);
+     if(linerRay.y<0. && floorHit.x<=boardEnd(floorHit.y) && floorHit.y>-.246 && floorHit.y<.39 && p.y>750.)diffuseColor.a=1.;
      // End the rear print along the underside of the painted window rail.
      // Neither the old red seat nor the photograph of the tabletop belongs
      // on the wall behind the live table and curtain.
