@@ -126,14 +126,29 @@ const sideFinish=`
   if(rangeSide>.01){
     vec2 sideUV=.5+vec2((curb?-ray.x:ray.x)*.40677,
         (ray.y*axis.x+abs(ray.z)*axis.y)*.54565)/rangeSide;
-    // The near end in the new plate is closer to the entry. Register the
-    // existing return below the crop, tapering to zero at the doorway.
-    if(curb){
-      float reach=smoothstep(.502,.524,sideUV.x)*(1.-smoothstep(.525,.70,sideUV.x));
-      sideUV.x+=mix(.077,.091,smoothstep(.19,.30,sideUV.y))*reach*(1.-smoothstep(.29,.46,sideUV.y));
+    // Register only the end of the backrest. The old photograph also
+    // contains a differently aligned seat and must stop at the seam.
+    if(curb && pointM.y>1.37 && pointM.z>.93){
+      sideUV.x+=.089*(1.-smoothstep(.53,.78,sideUV.x))*(1.-smoothstep(.29,.46,sideUV.y));
     }
     vec2 margin=min(sideUV,1.-sideUV);
     float ink=smoothstep(.0,.085,margin.x)*smoothstep(.0,.145,margin.y);
+    if(curb && pointM.x<-.36 && pointM.y<1.88){
+      ink*=smoothstep(1.395,1.44,pointM.y)*smoothstep(.93,.965,pointM.z)
+          *(1.-smoothstep(-.48,-.446,pointM.x));
+      if(tile==1. && pointM.z>.94 && pointM.y>1.391){
+        outgoingLight*=.4+.6*smoothstep(1.384,1.448,pointM.y);
+      }
+      if(tile==1. && pointM.y<=1.391 && pointM.z>.52){
+        // Use the clean interior of the existing seat photograph in metres.
+        float drop=max(0.,1.388-pointM.y);
+        vec2 cloth=vec2(949.+(-pointM.x-.446-drop*.43)*485.,
+                         853.+(.95-pointM.z+drop*.88)*404.);
+        vec3 seatInk=texture2D(curbMap,vec2(cloth.x/1453.,1.-cloth.y/1083.)).rgb;
+        float roll=smoothstep(1.27,1.39,pointM.y);
+        outgoingLight=seatInk*(.42+.58*roll)*(1.-.48*smoothstep(.88,.964,pointM.z));
+      }
+    }
     // The side survey includes a wheel in front of the dash. Leave the
     // underlying materials visible there. The real steering column is 3D.
     if(!curb)ink*=smoothstep(.94,1.08,length((sideUV-vec2(.623,.251))/vec2(.094,.127)));
@@ -182,6 +197,11 @@ void printLeft(vec3 ray,inout vec3 light,inout float alpha){
  float jamb=max(2.,.148*(p.y-297.)+24.);
  float inside=smoothstep(jamb,jamb+9.,p.x)*smoothstep(0.,78.,p.y)
    *(1.-smoothstep(1028.,1086.,p.y))*(1.-smoothstep(edge-mix(18.,110.,smoothstep(750.,908.,p.y)),edge,p.x));
+ // Terminate on the piping before the guitar, not across its edge.
+ if(p.y>535. && p.y<654. && p.x>868.){
+   float end=909.-.0025*(p.y-589.)*(p.y-589.)+113.*smoothstep(632.,652.,p.y);
+   inside=1.-smoothstep(end-2.,end+1.,p.x);
+ }
  if(inside<=0.)return;
  vec2 uv=vec2(p.x/1448.,1.-p.y/1086.);
  light=mix(light,texture2D(leftMap,uv).rgb,inside);
